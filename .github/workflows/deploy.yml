@@ -27,10 +27,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Tests (shared logic, firmware, web)
+      - name: Install build tools
+        run: npm ci
+      - name: Tests (pen firmware, shared logic, backend)
         run: npm test
-      - name: Tests (backend)
-        run: node --test worker/test/
       - name: Check the Cloudflare secrets
         id: cf
         env:
@@ -59,7 +59,7 @@ jobs:
         with:
           node-version: 24
       - name: Build (generates core/features.mjs)
-        run: node tools/build.mjs
+        run: npm ci && node tools/build.mjs
 
       - name: Fill in the database id
         id: db
@@ -104,7 +104,7 @@ jobs:
         with:
           node-version: 24
       - name: Build the web app
-        run: node tools/build.mjs
+        run: npm ci && node tools/build.mjs
       - name: Make sure the Pages project exists
         run: npx --yes $WRANGLER pages project create kavana --production-branch=main || echo "Pages project already exists."
       - name: Deploy the web app (Cloudflare Pages)
