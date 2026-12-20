@@ -1,0 +1,117 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to update the "latest-apk" release
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install the repo's build tools (esbuild)
+        run: |
+          if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi
+
+      - name: Build the web app (tools/build.mjs)
+        run: |
+          if [ -f tools/build.mjs ]; then
+            node tools/build.mjs
+          else
+            echo "::warning::tools/build.mjs not found; using web/ as it is"
+          fi
+          if [ ! -f web/index.html ]; then
+            echo "::warning::web/index.html is missing; the APK will show a placeholder page"
+            mkdir -p web
+            printf '<!doctype html><meta name="viewport" content="width=device-width"><title>Kavana</title><body style="font-family:sans-serif;background:#0E1216;color:#fff;padding:2em"><h1>Kavana</h1><p>The web app was not built into this APK yet.</p></body>\n' > web/index.html
+          fi
+
+      - name: Install Capacitor (android/)
+        working-directory: android
+        run: npm ci
+
+      - name: Copy the web app into the Android project
+        working-directory: android
+        run: npm run sync
+
+      - name: Keep the same signing key between builds
+        # Android only installs an update over the old app if both are signed with the same key.
+        # The debug key Gradle makes is cached so every build reuses it.
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: kavana-debug-keystore-v1
+
+      - name: Use the saved signing key (if one is set up as a secret)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Using the signing key from the ANDROID_DEBUG_KEYSTORE_B64 secret"
+          else
+            echo "::warning::No ANDROID_DEBUG_KEYSTORE_B64 secret: using the cached debug key. If the cache is ever lost, the next APK will not install over the old one."
+          fi
+          # Make sure Gradle uses ~/.android (where the cache and secret put the key).
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+
+      - name: Build the APK
+        working-directory: android/native
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          test -f ~/.android/debug.keystore || echo "::warning::debug.keystore not in ~/.android; signing key will not be cached"
+
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp android/native/app/build/outputs/apk/debug/app-debug.apk out/kavana.apk
+          ls -la out
+
+      - name: Upload the APK as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kavana-apk
+          path: out/kavana.apk
+          retention-days: 30
+
+      - name: Put the APK on the "latest-apk" release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="Newest Kavana app for Android, built from commit ${GITHUB_SHA::7} (build #${GITHUB_RUN_NUMBER}). On your phone: tap kavana.apk to download, then open it to install."
+          # Move the tag to this commit (overwrite).
+          git tag -f latest-apk "$GITHUB_SHA"
+          git push -f origin refs/tags/latest-apk
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release edit latest-apk --title "Kavana app (latest)" --notes "$NOTES" --prerelease=false
+            gh release upload latest-apk out/kavana.apk --clobber
+          else
+            gh release create latest-apk out/kavana.apk --title "Kavana app (latest)" --notes "$NOTES"
+          fi

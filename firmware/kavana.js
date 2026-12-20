@@ -1,0 +1,345 @@
+/* Kavana pen firmware for Puck.js v2.1 (Espruino).
+ * tools/build.mjs puts core/features.js in front of this file, minifies the
+ * result and the app writes it to the pen's ".boot0" file, so it runs on every
+ * power-up (including after a battery change).
+ *
+ * Plain-English summary:
+ *  - Idle: checks for motion 1.6 times a second (very low power).
+ *  - About 20 s of steady pointing -> starts recording (green: 1 s on + 3 blinks).
+ *  - Recording: 26 samples a second, writes a 3-byte summary per second plus
+ *    "candidate" events into flash, flushed at least every 16 s.
+ *  - 5 minutes still -> stops; the end time is the last movement (red signal).
+ *  - Button: hold 1 s = start/stop. Quick tap = status (blue = recording,
+ *    red = not). No other lights.
+ */
+var KV_FW = "1.0.0";
+var S = require("Storage");
+var CFG = {
+  gyro: 1,       /* use the gyro while recording (better line returns, more power) */
+  sum: 5,        /* seconds per summary record; 1 = data-logging mode (tuning) */
+  loose: 0,      /* 1 = data-logging/tuning mode: lower gates, more candidates */
+  longMs: 1000   /* button hold time for start/stop */
+};
+(function () {
+  var c = S.readJSON("kvcfg", 1) || {};
+  for (var k in c) CFG[k] = c[k];
+})();
+var BOOT = S.readJSON("kvboot", 1) || { n: 0, sid: 0 };
+BOOT.n++;
+S.writeJSON("kvboot", BOOT);
+
+var REC = null;      /* current recording */
+var FEAT = null;     /* KVFeatures while recording */
+var AUTO = KVAuto(CFG.auto);
+var RAW = 0;         /* calibration streaming on/off */
+var RAWBUF = [];
+var CHUNK = 2048;
+
+function featOpts() {
+  var o = {};
+  for (var k in CFG.feat || {}) o[k] = CFG.feat[k];
+  if (CFG.loose) {
+    o.spikeGate = (o.spikeGate || KV_FEATURE_DEFAULTS.spikeGate) * 0.6;
+    o.sweepGate = (o.sweepGate || KV_FEATURE_DEFAULTS.sweepGate) * 0.6;
+  }
+  return o;
+}
+
+/* ---------- lights ---------- */
+function signal(led) {
+  led.write(1);
+  setTimeout(function () {
+    led.write(0);
+    var n = 0;
+    var iv = setInterval(function () {
+      digitalPulse(led, 1, 80);
+      if (++n >= 3) clearInterval(iv);
+    }, 250);
+  }, 1000);
+}
+
+/* ---------- writing records ---------- */
+/* secs = how many seconds this record covers (for the chunk time markers) */
+function recWrite(bytes, secs) {
+  if (!REC || REC.full) return;
+  for (var i = 0; i < bytes.length; i++) REC.buf.push(bytes[i]);
+  if (secs) { REC.secs += secs; REC.bufSecs += secs; }
+  if (REC.buf.length >= 96) flush();
+}
+
+function flush() {
+  if (!REC || !REC.buf.length || REC.full) return;
+  var data = REC.buf;
+  var startSec = REC.secs - REC.bufSecs; /* seconds before this data begins */
+  REC.buf = [];
+  REC.bufSecs = 0;
+  if (REC.off + data.length > CHUNK || REC.n < 0) {
+    /* start a new chunk; it begins with a time marker */
+    if (S.getFree() < CHUNK + 600) {
+      try { S.compact(); } catch (e) { }
+      if (S.getFree() < CHUNK + 600) { REC.full = 1; return; }
+    }
+    REC.n++;
+    var head = [4, startSec & 255, (startSec >> 8) & 255, (startSec >> 16) & 255, (startSec >> 24) & 255];
+    data = head.concat(data);
+    S.write("kvd" + REC.sid + "_" + REC.n, E.toString(data), 0, CHUNK);
+    REC.off = data.length;
+  } else {
+    S.write("kvd" + REC.sid + "_" + REC.n, E.toString(data), REC.off);
+    REC.off += data.length;
+  }
+}
+
+function writeStillRun() {
+  if (REC && REC.still > 0) {
+    var n = REC.still;
+    while (n > 0) {
+      var m = n > 65535 ? 65535 : n;
+      recWrite([2, m & 255, m >> 8], m);
+      n -= m;
+    }
+    REC.still = 0;
+  }
+}
+
+/* Summary records: one per CFG.sum seconds (1 = data-logging mode).
+ * byte0 = 0x80 | still | spike<<1 | btn<<2 | dir<<3 | axis<<5, then energy, peak. */
+function summaryByte(f) {
+  return 0x80 | (f & 1) | (f & 2) | (f & 4) | (((f >> 3) & 3) << 3) | (((f >> 6) & 3) << 5);
+}
+function onSecond(r) {
+  if (!REC || REC.stopping) return;
+  var G = REC.g;
+  if (!G.n) { G.e = 0; G.pk = 0; G.f = r.f; G.still = 1; }
+  G.n++;
+  G.e += KVdec(r.e);
+  if (r.pk > G.pk) G.pk = r.pk;
+  G.f |= (r.f & 6);
+  if ((r.f >> 3) & 3) G.f = (G.f & ~24) | (r.f & 24);
+  G.f = (G.f & ~192) | (r.f & 192);
+  if (!r.still) G.still = 0;
+  if (G.n >= REC.sum) {
+    G.f = (G.f & ~1) | G.still;
+    if (G.still && !(G.f & 6)) REC.still += G.n;
+    else { writeStillRun(); recWrite([summaryByte(G.f), KVenc(G.e / G.n), G.pk], G.n); }
+    G.n = 0;
+  }
+  if (!r.still) REC.last = getTime();
+  var a = AUTO.second(getTime(), r.still);
+  if (a) {
+    /* stop outside this callback: stopping finishes the last second, which
+       would call back into here (this crashed the earlier design) */
+    REC.stopping = 1;
+    setTimeout(function () { stopRec("auto", a.stop); }, 0);
+  }
+}
+
+/* events: 0x10|kind, centiseconds since start (mod 65536, 2 bytes), a, b */
+function onEvent(ev) {
+  if (!REC) return;
+  writeStillRun();
+  var cs = Math.round(ev.t * 100) & 0xffff;
+  recWrite([0x10 | ev.kind, cs & 255, cs >> 8, ev.a, ev.b]);
+}
+
+/* ---------- start / stop ---------- */
+function startRec(why, firstMove) {
+  if (REC) return;
+  BOOT.sid++;
+  S.writeJSON("kvboot", BOOT);
+  var now = getTime();
+  REC = { sid: BOOT.sid.toString(36), t0: now, first: firstMove || now, last: now,
+    why: why, buf: [], n: -1, off: 0, still: 0, full: 0, secs: 0, bufSecs: 0,
+    sum: CFG.sum || 5, g: { n: 0 } };
+  /* back-dated start: the pen was already moving for ~20 s */
+  S.writeJSON("kvm" + REC.sid, { sid: REC.sid, boot: BOOT.n, t0: REC.t0, first: REC.first,
+    t1: null, last: null, why: why, fw: KV_FW, sum: REC.sum, gyro: CFG.gyro ? 1 : 0,
+    cfg: featOpts() });
+  FEAT = KVFeatures(featOpts());
+  FEAT.onSecond = onSecond;
+  FEAT.onEvent = onEvent;
+  AUTO.started(now);
+  Puck.accelOn(26);
+  if (!CFG.gyro) Puck.accelWr(0x11, 0); /* gyro off */
+  signal(LED2);
+  adv();
+}
+
+function stopRec(why, lastMove) {
+  if (!REC) return;
+  var f = FEAT;
+  FEAT = null;
+  REC.stopping = 0;
+  f.onEvent = onEvent;
+  f.finish();
+  REC.stopping = 1;
+  /* a part-filled summary period */
+  if (REC.g.n) {
+    var G = REC.g;
+    G.f = (G.f & ~1) | G.still;
+    if (G.still && !(G.f & 6)) REC.still += G.n;
+    else { writeStillRun(); recWrite([summaryByte(G.f), KVenc(G.e / G.n), G.pk], G.n); }
+    G.n = 0;
+  }
+  writeStillRun();
+  flush();
+  var m = S.readJSON("kvm" + REC.sid, 1) || {};
+  m.t1 = getTime();
+  m.last = lastMove || REC.last;
+  m.stopWhy = why;
+  m.n = REC.n + 1;
+  m.full = REC.full;
+  S.writeJSON("kvm" + REC.sid, m);
+  REC = null;
+  AUTO.reset();
+  Puck.accelOn(1.6);
+  signal(LED1);
+  adv();
+}
+
+/* ---------- motion ---------- */
+Puck.on("accel", function (a) {
+  var t = getTime();
+  if (RAW) {
+    RAWBUF.push(Math.round(t * 1000) & 0x7fff, a.acc.x, a.acc.y, a.acc.z,
+      a.gyro ? a.gyro.x : 0, a.gyro ? a.gyro.y : 0, a.gyro ? a.gyro.z : 0);
+    if (RAWBUF.length >= 35) {
+      var ab = new Int16Array(RAWBUF);
+      Bluetooth.println("@R" + btoa(E.toString(new Uint8Array(ab.buffer))));
+      RAWBUF = [];
+    }
+    return;
+  }
+  if (REC && FEAT) {
+    FEAT.push(t, a.acc.x, a.acc.y, a.acc.z,
+      CFG.gyro && a.gyro ? a.gyro.x : undefined, a.gyro ? a.gyro.y : 0, a.gyro ? a.gyro.z : 0);
+  } else {
+    var s = AUTO.idle(t, a.acc.x, a.acc.y, a.acc.z);
+    if (s) startRec("auto", s.start);
+  }
+});
+
+/* ---------- button ---------- */
+var btnTimer = 0;
+setWatch(function (e) {
+  if (e.state) {
+    btnTimer = setTimeout(function () {
+      btnTimer = 0;
+      if (REC) stopRec("button", getTime()); else startRec("button", getTime());
+    }, CFG.longMs);
+  } else if (btnTimer) {
+    clearTimeout(btnTimer);
+    btnTimer = 0;
+    if (REC && FEAT) FEAT.button(getTime(), 4);
+    digitalPulse(REC ? LED3 : LED1, 1, 400);
+  }
+}, BTN, { edge: "both", repeat: true, debounce: 25 });
+
+/* ---------- sessions on the pen ---------- */
+function sessionIds() {
+  var out = [];
+  S.list(/^kvm/).forEach(function (f) { out.push(f.substr(3)); });
+  return out;
+}
+function waitingCount() {
+  var n = 0;
+  sessionIds().forEach(function (s) { if (!REC || s !== REC.sid) n++; });
+  return n;
+}
+function adv() {
+  try {
+    NRF.setAdvertising({}, { name: "Kavana " + NRF.getAddress().substr(12, 5).replace(":", ""),
+      interval: 1000, manufacturer: 0x0590, manufacturerData: [0x4b, waitingCount(), REC ? 1 : 0] });
+  } catch (e) { }
+}
+
+/* trim the 0xFF tail of a chunk */
+function chunkData(name) {
+  var d = S.read(name);
+  if (!d) return "";
+  var end = d.length;
+  /* records never start with 0xFF; walk records to find the end exactly */
+  var i = 0;
+  while (i < end) {
+    var c = d.charCodeAt(i);
+    if (c >= 0x80 && c < 0xff) i += 3; else if (c === 2) i += 3;
+    else if (c > 0x10 && c < 0x20) i += 5;
+    else if (c === 4) i += 5; else if (c === 5) i += 2 + d.charCodeAt(i + 1);
+    else break;
+  }
+  return d.substr(0, i > end ? end : i);
+}
+
+/* ---------- commands from the phone ---------- */
+var KV = {
+  hello: function (phoneMs) {
+    var st = REC ? Math.round(getTime() - REC.last) : null;
+    Bluetooth.println("@H" + JSON.stringify({ fw: KV_FW, now: getTime(), boot: BOOT.n,
+      bat: E.getBattery(), free: S.getFree(), rec: !!REC, recSid: REC ? REC.sid : null,
+      stillFor: st, s: sessionIds(), cfg: CFG,
+      cap: Math.round(S.getFree() / ((CFG.sum || 5) > 1 ? 160 : 310)) }));
+  },
+  get: function (sid) {
+    if (REC && sid === REC.sid) { Bluetooth.println("@X" + sid + ",recording"); return; }
+    var m = S.readJSON("kvm" + sid, 1);
+    if (!m) { Bluetooth.println("@X" + sid + ",missing"); return; }
+    Bluetooth.println("@M" + JSON.stringify(m));
+    var n = 0;
+    function next() {
+      var name = "kvd" + sid + "_" + n;
+      var d = S.read(name) !== undefined ? chunkData(name) : null;
+      if (d === null) { Bluetooth.println("@E" + sid + "," + n); return; }
+      for (var k = 0; k * 240 < d.length; k++) {
+        Bluetooth.println("@D" + n + "," + k + "," + btoa(d.substr(k * 240, 240)));
+      }
+      Bluetooth.println("@K" + n + "," + d.length + "," + E.CRC32(d));
+      n++;
+      setTimeout(next, 20);
+    }
+    next();
+  },
+  ack: function (sid) {
+    if (REC && sid === REC.sid) return;
+    S.list(new RegExp("^kvd" + sid + "_")).forEach(function (f) { S.erase(f); });
+    S.erase("kvm" + sid);
+    Bluetooth.println("@A" + sid);
+    adv();
+  },
+  time: function (phoneMs) {
+    setTime(phoneMs / 1000);
+    Bluetooth.println("@T" + getTime());
+  },
+  cfg: function (c) {
+    for (var k in c) CFG[k] = c[k];
+    S.writeJSON("kvcfg", CFG);
+    AUTO = KVAuto(CFG.auto);
+    Bluetooth.println("@C" + JSON.stringify(CFG));
+  },
+  raw: function (on) {
+    if (on && REC) stopRec("phone", REC.last);
+    RAW = on ? 1 : 0;
+    RAWBUF = [];
+    if (RAW) { Puck.accelOn(26); }
+    else if (!REC) { Puck.accelOn(1.6); }
+    Bluetooth.println("@r" + RAW);
+  },
+  stop: function () {
+    if (REC) stopRec("phone", REC.last);
+    Bluetooth.println("@S");
+  }
+};
+
+/* ---------- boot ---------- */
+/* a recording cut by a battery bump: close its meta so the phone can read it */
+sessionIds().forEach(function (sid) {
+  var m = S.readJSON("kvm" + sid, 1);
+  if (m && m.t1 === null) {
+    var n = 0;
+    while (S.read("kvd" + sid + "_" + n) !== undefined) n++;
+    m.n = n;
+    m.stopWhy = "power";
+    S.writeJSON("kvm" + sid, m);
+  }
+});
+Puck.accelOn(1.6);
+adv();

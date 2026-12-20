@@ -1,0 +1,5 @@
+node_modules/
+native/app/build/
+native/build/
+native/.gradle/
+native/local.properties

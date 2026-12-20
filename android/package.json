@@ -1,0 +1,19 @@
+{
+  "name": "kavana-android",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kavana Android app (Capacitor shell + native Bluetooth plugin). See README.md.",
+  "type": "module",
+  "scripts": {
+    "copy-bridge": "node scripts/copy-bridge.mjs",
+    "sync": "node scripts/copy-bridge.mjs && cap sync android",
+    "build:apk": "npm run sync && cd native && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11"
+  }
+}

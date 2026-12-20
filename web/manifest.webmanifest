@@ -1,0 +1,15 @@
+{
+  "name": "Kavana",
+  "short_name": "Kavana",
+  "description": "See how you davened, day over day.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0E1216",
+  "theme_color": "#1E2832",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

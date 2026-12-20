@@ -1,0 +1,16 @@
+{
+  "name": "kavana",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kavana: a pen that records how you daven, and an app that shows it.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs && node --test \"test/*.test.mjs\" \"worker/test/*.test.mjs\"",
+    "replay": "node tools/replay.mjs",
+    "tune": "node tools/tune.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  }
+}

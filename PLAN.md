@@ -1,0 +1,79 @@
+# Kavana plan and status
+
+Status words: **Built** = written and tested on the computer · **Needs pen** = can only be
+proven with the real pen · **Waiting on you** = needs an account, key or real data from you.
+
+Last updated: 2026-12-20.
+
+## 1. Recording I can trust — Built, Needs pen
+
+| Item | Status |
+|---|---|
+| Pen software in `firmware/`, loaded by "Set up pen" over Bluetooth, saved so it survives battery changes (`.boot0`) | Built. Tested inside a fake Puck on the computer. |
+| Auto-start after ~20 s of steady pointing (start time back-dated to the first movement) | Built, tested in the fake Puck |
+| Auto-stop after 5 min still (end time back-dated to the last movement) | Built, tested. The fake Puck caught a crash here that the first version had. |
+| Button: hold 1 s = start/stop (acts at 1 s, while still held); quick tap = blue/red status | Built, tested |
+| Lights: 1 s solid + 3 blinks, green start / red stop, nothing while davening | Built |
+| Low power: 1.6 checks/s when idle, 26/s + gyro only while recording, slow advertising | Built. Estimate 2½–4 months on a CR2032 (`docs/BATTERY.md`). Real drain shows after a few syncs. |
+| Several sessions stored at once, safe through battery bumps (flushes about every 30 s), cleared only after the phone confirms | Built, tested (battery bump test) |
+| Pen clock sent at sync; times fixed if the clock reset | Built, tested (3 cases) |
+| Merge sessions < 10 min apart (e.g. a long Shemoneh Esrei), drop < 2 min | Built, tested |
+| Flag recordings that look like the pen being carried, not davening | Built, tested |
+| **Done when:** 7 real davenings in a row with right start/end times | **Needs pen** – see TESTING.md step 8 |
+
+## 2. Measure first, then tune — Built, Waiting on your labeled sessions
+
+| Item | Status |
+|---|---|
+| Data-logging mode: summary every second (movement, peak, sweep direction, still, spike, button) | Built. Holds about 2 hours (normal mode 4–5 hours). The pen reports real free space at each sync. |
+| App downloads raw logs; server keeps them so everything can be re-run | Built (worker stores raw; `/api/reprocess`) |
+| Replay tool (`tools/replay.mjs`) and tuning tool (`tools/tune.mjs`) with automated targets | Built; tried on synthetic examples |
+| Line return: max one per 1.5 s, only a fast sweep back after moving along the line | Built (`core/detect.js`) |
+| Mark: two sharp spikes 150–500 ms apart, pen nearly still first, ≥ 3 s between marks | Built |
+| "Calibrate pen" screen: 10 lines, hold still, two double taps → your personal thresholds | Built (`core/calibrate.js` + app screen). Tested on a simulated "different person". |
+| Sync summary shows raw counts next to final numbers | Built |
+| **Done when:** marks 9/10 right with almost no false ones; lines within 15% on labeled sessions | **Waiting on you**: about 10 labeled sessions + 5 page tests (TESTING.md step 6) |
+
+Honest note: the starting thresholds are rough. All tests so far use made-up (simulated)
+motion, which proves the code works, not that the numbers fit your hand. Calibration and
+tuning on your real recordings are what make them right.
+
+## 3. Where in davening a mark was — Built, Needs two weeks of your confirmations
+
+| Item | Status |
+|---|---|
+| Separate module, one input → one output (`core/position.js`), ready for a mic/camera pen | Built |
+| Default start: Shacharis at Hodu; Mincha at Ashrei; Maariv at Vehu Rachum (settings) | Built |
+| Section sizes measured from Sefaria's Weekday Siddur Chabad (Monday/Thursday aware) | Built (`tools/gen-siddur.mjs`) |
+| Anchors: Shemoneh Esrei (3+ min still), Shema (covering eyes), Tachanun | Built |
+| Learns your timeline from confirmed marks | Built |
+| One card per mark, best guess + confidence, ✓ or pick; then the section text in small pieces; double tap a word to translate and save | Built in the app (text and word meanings come live from Sefaria) |
+| **Done when:** right 8 out of 10 after two weeks | **Needs your confirmations** |
+
+## 4. A real Android app — Built, Waiting on you for accounts
+
+| Item | Status |
+|---|---|
+| Web app (Chrome on Android, Set up pen + Sync over Bluetooth) | Built |
+| Design matching the Kavana design canvas, dark/light follows the phone | Built |
+| Cloudflare Worker + D1 backend, old CSV import | Built and tested locally. **Not deployed**: needs your Cloudflare token (steps in `worker/README.md`). |
+| Android APK built by GitHub Actions, installable from the phone | Built, **not compiled yet** (no Java on this PC): the first GitHub run is the real test |
+| Background sync when you walk in (no tap) | Built in the APK. Android may delay it; set the app's battery to "Unrestricted" (`android/README.md`). |
+| Session ••• menu: Don't count this one, Delete, Change tefillah, How did it feel (1–5), Label for tuning | Built |
+
+## 5. Learning loop — Built
+
+Words with meanings (Sefaria dictionary), quiz, weekly coach summary from real data only,
+focus word of the week.
+
+## Hardware budget
+
+Puck.js v2.1 (~$40) + CR2032 (~$1) + pen. Next prototype: Seeed XIAO nRF52840 Sense (~$16) in a
+3D-printed body. The measuring code (`core/features.js`) is plain, small JavaScript with no
+Puck-specific parts, so it ports to the XIAO (in C or in Espruino) as is; everything else
+already runs on the phone/server.
+
+## Next steps
+1. You: Cloudflare token + D1 (worker/README.md), GitHub secrets → automatic deploys.
+2. You: install the APK from GitHub Releases, Set up pen, Calibrate.
+3. Two weeks of data-logging + labels → tune → turn data-logging off.

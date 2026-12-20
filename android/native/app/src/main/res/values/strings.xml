@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kavana</string>
+    <string name="title_activity_main">Kavana</string>
+    <string name="package_name">org.kavana.app</string>
+    <string name="custom_url_scheme">org.kavana.app</string>
+</resources>

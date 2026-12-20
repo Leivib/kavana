@@ -1,0 +1,239 @@
+import { store, refresh, saveSettings } from '../store.js';
+import { getConfig, setConfig, configured, api } from '../api.js';
+import { bleSupported, isNativeApp, pen as penConn } from '../ble.js';
+import { penInfo, setupPen, penCfg, queueCfg, applyPendingCfg, pendingCfg } from '../pen.js';
+import { runSync } from '../actions.js';
+import * as core from '../core.js';
+import * as db from '../db.js';
+import { esc, ok, TEFILLOS, TNAME, backBar, ago, toast, confirmSheet } from '../ui.js';
+
+export const keepOnChange = true;
+
+function pen() {
+  if (store.demo) return store.demoPen;
+  const local = penInfo();
+  const srv = store.state.pen?.hello || {};
+  // The phone's own record wins; the server's copy fills gaps (e.g. a new phone).
+  return { bat: srv.bat, free: srv.free, cap: srv.cap, fw: srv.fw, cfg: srv.cfg, ...local };
+}
+
+function storageText(p) {
+  if (ok(p.cap)) {
+    const h = p.cap / 60;
+    return h >= 2 ? `About ${Math.round(h)} hours of davening` : `About ${Math.round(p.cap)} minutes of davening`;
+  }
+  if (ok(p.free)) return `${Math.round(p.free / 1024)} KB free`;
+  return '–';
+}
+
+export function render() {
+  const cfg = getConfig();
+  const p = pen();
+  const logging = p.cfg ? p.cfg.sum === 1 : false;
+  // the server stores "Shacharis"; screens use lowercase keys
+  const lcKeys = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k.toLowerCase(), v]));
+  const sp = lcKeys(store.state.settings?.startPoints);
+  const demo = store.demo;
+  const pend = demo ? null : pendingCfg();
+  const noGyro = pend && 'gyro' in pend ? pend.gyro === 0 : p.cfg ? p.cfg.gyro === 0 : false;
+  const ble = bleSupported();
+
+  const html = `<div class="screen">
+${backBar('Settings', '', undefined, '#/today')}
+<div class="scroll"><div class="m16">
+
+<div class="card pad" style="margin-top:14px">
+<div class="cap">Your Kavana server</div>
+${demo ? '<p class="hint">Demo mode: nothing is saved or sent.</p>' : ''}
+<label class="field"><span class="cap">Server address</span><input class="input" id="api" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://kavana.yourname.workers.dev" value="${esc(cfg.base)}" ${demo ? 'disabled' : ''}></label>
+<label class="field"><span class="cap">Your key</span><input class="input" id="key" type="password" autocomplete="off" placeholder="The key you were given" value="${esc(cfg.key)}" ${demo ? 'disabled' : ''}></label>
+<button class="btn primary block" id="saveApi" style="margin-top:12px" ${demo ? 'disabled' : ''}>Save and test</button>
+<p class="hint" id="apiStatus">${configured() ? (store.error ? esc(store.error) : store.loadedMs ? `Connected. Last loaded ${esc(ago(store.loadedMs))}.` : 'Saved.') : 'Not set up yet.'}</p>
+</div>
+
+<div class="card pad" style="margin-top:12px">
+<div class="cap">Pen</div>
+${ble ? '' : '<p class="hint" style="color:var(--orange)">This browser has no Bluetooth. Open Kavana in Chrome on your Android phone to set up and sync the pen.</p>'}
+<div class="listrow"><span style="flex:1;font-weight:700">Battery</span><span class="muted" style="font-weight:700">${ok(p.bat) ? p.bat + '%' : '–'}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Room left on the pen</span><span class="muted" style="font-weight:700">${esc(storageText(p))}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Last sync</span><span class="muted" style="font-weight:700">${ok(p.lastSync) ? esc(ago(p.lastSync)) : '–'}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Pen software</span><span class="muted" style="font-weight:700">${p.fw ? esc(p.fw) : '–'}</span></div>
+<div class="listrow" id="queueRow" hidden><span style="flex:1;font-weight:700">Waiting to upload</span><span class="muted" style="font-weight:700" id="queueN"></span></div>
+<button class="btn primary block" id="sync" style="margin-top:8px" ${ble || demo ? '' : 'disabled'}>Sync now</button>
+<button class="btn block" id="setup" style="margin-top:10px" ${ble ? '' : 'disabled'}>Set up pen</button>
+<div id="setupBox" hidden><div class="progress"><div id="bar"></div></div><p class="hint" id="setupMsg"></p></div>
+<a class="btn block" href="#/calibrate" style="margin-top:10px">Calibrate pen</a>
+${isNativeApp() ? `<div class="listrow" style="margin-top:6px"><div style="flex:1"><div style="font-weight:700">Sync automatically when I get home</div><div class="rowsub" id="autoMsg">When the pen is near the phone, it syncs by itself.</div></div>
+<button class="toggle-hit" id="auto" role="switch" aria-checked="${localStorage.getItem('kv_auto') === '1'}" aria-label="Sync automatically when I get home"><span class="toggle" aria-checked="${localStorage.getItem('kv_auto') === '1'}"></span></button></div>` : ''}
+<div class="listrow" style="margin-top:6px"><div style="flex:1"><div style="font-weight:700">Data-logging mode</div><div class="rowsub">Saves a summary every second, for tuning. Uses more room on the pen.</div></div>
+<button class="toggle-hit" id="log" role="switch" aria-checked="${logging}" aria-label="Data-logging mode" ${ble || demo ? '' : 'disabled'}><span class="toggle" aria-checked="${logging}"></span></button></div>
+<div class="listrow"><div style="flex:1"><div style="font-weight:700">Save battery: no gyro</div><div class="rowsub">Uses less battery while recording, but line counting gets less reliable.${pend && 'gyro' in pend ? ' Will be sent next time the pen connects.' : ''}</div></div>
+<button class="toggle-hit" id="gyro" role="switch" aria-checked="${noGyro}" aria-label="Save battery: no gyro"><span class="toggle" aria-checked="${noGyro}"></span></button></div>
+</div>
+
+<div class="card pad" style="margin-top:12px">
+<div class="cap">Where you start</div>
+<p class="hint">The app uses this to guess where you were when you marked a word.</p>
+${TEFILLOS.map((t) => {
+    const opts = core.startPointOptions(t);
+    const cur = sp[t] || core.defaultStartPoint(t);
+    return `<label class="field"><span class="cap">${TNAME[t]}</span><select class="select" data-sp="${t}">${opts.map((o) => `<option value="${esc(o.key)}" ${o.key === cur ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>`;
+  }).join('')}
+</div>
+
+<div class="card pad" style="margin-top:12px">
+<div class="cap">Bring in your old history</div>
+<p class="hint">Pick the CSV file you exported from the old Kavana app.</p>
+<label class="btn block" style="margin-top:10px;${demo ? 'opacity:.45' : ''}">Choose CSV file<input type="file" id="csv" accept=".csv,text/csv" hidden ${demo ? 'disabled' : ''}></label>
+<p class="hint" id="csvMsg"></p>
+</div>
+
+<div class="card pad" style="margin-top:12px">
+<label class="field" style="margin-top:0"><span class="cap">Your name (for the circle on Today)</span><input class="input" id="name" autocomplete="given-name" value="${esc(localStorage.getItem('kv_name') || '')}"></label>
+</div>
+</div></div></div>`;
+
+  return {
+    html,
+    mount(root) {
+      const $ = (id) => root.querySelector('#' + id);
+      if (!demo) db.listRaw({ pendingOnly: true }).then((l) => { if (l.length) { $('queueRow').hidden = false; $('queueN').textContent = String(l.length); } }).catch(() => {});
+
+      $('saveApi').addEventListener('click', async () => {
+        setConfig($('api').value, $('key').value);
+        $('apiStatus').textContent = 'Testing…';
+        try {
+          await api.state();
+          $('apiStatus').textContent = 'Connected.';
+          toast('Connected to your Kavana server.');
+          refresh();
+        } catch (e) {
+          $('apiStatus').textContent = e.message;
+        }
+      });
+
+      $('sync').addEventListener('click', () => runSync());
+
+      if (isNativeApp()) {
+        import('../gen/ble-capacitor.js').then(async ({ KavanaBle }) => {
+          const msg = $('autoMsg');
+          const showLast = async () => {
+            try {
+              const r = await KavanaBle.lastAutoSync();
+              const at = r?.lastMs ?? r?.ms ?? r?.atMs ?? r?.time;
+              const waiting = r?.waiting ?? r?.pending ?? r?.queued;
+              if (ok(at) || ok(waiting)) msg.textContent = `Last automatic sync: ${ok(at) ? ago(at) : 'not yet'}${ok(waiting) ? `, ${waiting} waiting to upload` : ''}`;
+            } catch { /* keep the help text */ }
+          };
+          showLast();
+          $('auto').addEventListener('click', async (e) => {
+            if (demo) { toast('Demo mode: nothing is turned on.'); return; }
+            const b = e.currentTarget;
+            const on = b.getAttribute('aria-checked') !== 'true';
+            b.disabled = true;
+            try {
+              if (on) {
+                const address = penConn.address;
+                if (!address) throw new Error('Sync the pen once first (Sync now), so the app knows which pen is yours.');
+                const { base, key } = getConfig();
+                if (!base) throw new Error('Add your server address above first.');
+                const perms = await KavanaBle.requestPermissions();
+                if (perms && perms.bluetooth === false) throw new Error('Kavana needs the Nearby devices permission for this.');
+                await KavanaBle.enableAutoSync({ address, apiBase: base + '/api', apiKey: key });
+                localStorage.setItem('kv_auto', '1');
+                toast('The pen will sync by itself when you get home.');
+              } else {
+                await KavanaBle.disableAutoSync();
+                localStorage.removeItem('kv_auto');
+                toast('Automatic sync is off.');
+              }
+              b.setAttribute('aria-checked', String(on));
+              b.firstElementChild.setAttribute('aria-checked', String(on));
+              showLast();
+            } catch (err) {
+              toast(err.message || String(err), 6000);
+            } finally {
+              b.disabled = false;
+            }
+          });
+        }).catch((e) => console.warn('native bridge', e));
+      }
+
+      $('setup').addEventListener('click', async () => {
+        if (demo) { toast('Demo mode: the pen is not touched.'); return; }
+        const yes = await confirmSheet('Set up the pen?', 'This puts the Kavana software on the pen. Recordings and your calibration stay on the pen, but sync first to be safe.', 'Set up');
+        if (!yes) return;
+        const btn = $('setup');
+        btn.disabled = true;
+        $('setupBox').hidden = false;
+        try {
+          const r = await setupPen((msg, frac) => { $('setupMsg').textContent = msg; $('bar').style.width = `${Math.round(frac * 100)}%`; });
+          toast(r.answered ? `Pen is set up (version ${r.version}).` : 'Copied to the pen. Press its button, then Sync.');
+        } catch (e) {
+          $('setupMsg').textContent = e.message;
+          toast(e.message, 6000);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      $('log').addEventListener('click', async (e) => {
+        const b = e.currentTarget;
+        const on = b.getAttribute('aria-checked') !== 'true';
+        b.disabled = true;
+        try {
+          if (demo) store.demoPen.cfg = { ...store.demoPen.cfg, sum: on ? 1 : 5 };
+          else await penCfg({ sum: on ? 1 : 5 });
+          b.setAttribute('aria-checked', String(on));
+          b.firstElementChild.setAttribute('aria-checked', String(on));
+          toast(on ? 'Data-logging is on.' : 'Data-logging is off.');
+        } catch (err) {
+          toast(err.message, 6000);
+        } finally {
+          b.disabled = false;
+        }
+      });
+
+      $('gyro').addEventListener('click', async (e) => {
+        const b = e.currentTarget;
+        const on = b.getAttribute('aria-checked') !== 'true';
+        b.setAttribute('aria-checked', String(on));
+        b.firstElementChild.setAttribute('aria-checked', String(on));
+        if (demo) { store.demoPen.cfg = { ...store.demoPen.cfg, gyro: on ? 0 : 1 }; toast('Demo mode: nothing sent.'); return; }
+        queueCfg({ gyro: on ? 0 : 1 });
+        try {
+          toast((await applyPendingCfg()) ? 'Sent to the pen.' : 'Will be sent to the pen the next time it connects (Sync now).');
+        } catch (err) {
+          toast('Will be sent to the pen the next time it connects.');
+        }
+      });
+
+      root.querySelectorAll('[data-sp]').forEach((sel) => sel.addEventListener('change', async () => {
+        const next = lcKeys(store.state.settings?.startPoints);
+        for (const t of TEFILLOS) next[t] = next[t] || core.defaultStartPoint(t);
+        next[sel.dataset.sp] = sel.value;
+        try { await saveSettings({ startPoints: next }); toast('Saved.'); } catch (e) { toast(e.message, 5000); }
+      }));
+
+      $('csv').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        $('csvMsg').textContent = 'Uploading…';
+        try {
+          const res = await api.importCsv(await f.text());
+          const n = res.imported ?? res.added ?? res.sessions?.length;
+          $('csvMsg').textContent = ok(n) ? `Brought in ${n} davenings.` : 'Done.';
+          refresh();
+        } catch (err) {
+          $('csvMsg').textContent = err.message;
+        }
+        e.target.value = '';
+      });
+
+      $('name').addEventListener('change', (e) => {
+        const v = e.target.value.trim();
+        if (v) localStorage.setItem('kv_name', v); else localStorage.removeItem('kv_name');
+      });
+    },
+  };
+}

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kavana light Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{text-decoration:none}
+.cap{font-size:11px;letter-spacing:0.14em;text-transform:uppercase;font-weight:800}
+.row{transition:filter 180ms ease-out}.row:hover{filter:brightness(1.08)}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:{{t.bg}};color:{{t.text}};font-family:'Manrope',sans-serif;font-size:16px;display:flex;flex-direction:column;overflow:hidden;position:relative">
+
+<div style="padding:18px 20px 0;display:flex;justify-content:space-between;align-items:center">
+<div style="width:36px;height:36px;border-radius:50%;background:{{t.card}};border:1px solid {{t.border}};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px">L</div>
+<div style="display:flex;align-items:center;gap:10px">
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2L4 7l5 5" fill="none" stroke="{{t.muted}}" stroke-width="2" stroke-linecap="round"></path></svg>
+<div class="cap" style="background:{{t.card}};border:1px solid {{t.border}};border-radius:999px;padding:8px 16px">Today</div>
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="{{t.faint}}" stroke-width="2" stroke-linecap="round"></path></svg>
+</div>
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:{{t.muted}}">
+<svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="5" y="1" width="6" height="16" rx="3" fill="none" stroke="{{t.muted}}" stroke-width="1.6"></rect><circle cx="13.5" cy="3.5" r="2.5" fill="{{t.green}}"></circle></svg>7:52
+</div>
+</div>
+
+<div class="cap" style="text-align:center;margin-top:16px;letter-spacing:0.42em;font-size:13px;font-weight:700;color:{{t.text}}">KAVANA</div>
+
+<div style="margin-top:18px;padding:0 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))">
+<a href="LightSession.dc.html" style="display:flex;flex-direction:column;align-items:center;color:{{t.text}}">
+<div style="position:relative;width:104px;height:104px">
+<svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true" style="transform:rotate(-90deg)"><circle cx="52" cy="52" r="45" fill="none" stroke="{{t.track}}" stroke-width="8"></circle><circle cx="52" cy="52" r="45" fill="none" stroke="{{t.green}}" stroke-width="8" stroke-linecap="round" stroke-dasharray="232 283"></circle></svg>
+<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;letter-spacing:-0.02em">82<span style="font-size:14px;margin-top:8px">%</span></div>
+</div>
+<div class="cap" style="margin-top:10px">Shacharis</div>
+</a>
+<div style="display:flex;flex-direction:column;align-items:center">
+<div style="position:relative;width:104px;height:104px">
+<svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true" style="transform:rotate(-90deg)"><circle cx="52" cy="52" r="45" fill="none" stroke="{{t.track}}" stroke-width="8"></circle></svg>
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-size:13px;font-weight:700;color:{{t.muted}}">Up next</span><span style="font-size:15px;font-weight:800;margin-top:2px">1:45</span></div>
+</div>
+<div class="cap" style="margin-top:10px;color:{{t.muted}}">Mincha</div>
+</div>
+<div style="display:flex;flex-direction:column;align-items:center">
+<div style="position:relative;width:104px;height:104px">
+<svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true" style="transform:rotate(-90deg)"><circle cx="52" cy="52" r="45" fill="none" stroke="{{t.track}}" stroke-width="8"></circle></svg>
+<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:{{t.faint}}">–</div>
+</div>
+<div class="cap" style="margin-top:10px;color:{{t.muted}}">Maariv</div>
+</div>
+</div>
+
+<div style="margin:22px 16px 0;background:{{t.card}};border:1px solid {{t.border}};border-radius:16px;padding:16px 18px;display:flex;gap:14px;align-items:flex-start">
+<div style="flex:1">
+<div style="font-size:16px;font-weight:800">Strong Shacharis</div>
+<div style="font-size:15px;line-height:1.45;color:{{t.body}};margin-top:6px">You held focus through Shema and Shemoneh Esrei. Both drifts came in Pesukei d'Zimra, so slow down at Ashrei tomorrow.</div>
+</div>
+<div style="width:30px;height:52px;border-radius:9px;border:1px solid {{t.border}};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex-shrink:0">
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="{{t.text}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="font-size:12px;font-weight:700;color:{{t.muted}}">2</span>
+</div>
+</div>
+
+<div style="margin:12px 16px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+<div style="background:{{t.card}};border:1px solid {{t.border}};border-radius:16px;padding:14px 16px">
+<div class="cap" style="color:{{t.muted}}">Streak</div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="font-size:24px;font-weight:800">12</span><span style="font-size:13px;font-weight:700;color:{{t.green}}">days in a row</span></div>
+</div>
+<a href="LightSession.dc.html" style="background:{{t.card}};border:1px solid {{t.border}};border-radius:16px;padding:14px 16px;color:{{t.text}}">
+<div class="cap" style="color:{{t.muted}};display:flex;justify-content:space-between">Words to learn<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="{{t.muted}}" stroke-width="1.8" stroke-linecap="round"></path></svg></div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="font-size:24px;font-weight:800;color:{{t.blue}}">4</span><span style="font-size:13px;font-weight:700;color:{{t.muted}}">this week</span></div>
+</a>
+</div>
+
+<div style="margin:22px 20px 0;display:flex;justify-content:space-between;align-items:baseline">
+<div style="font-size:20px;font-weight:800">My Day</div>
+<div class="cap" style="color:{{t.muted}}">Sun, Dec 20</div>
+</div>
+<div style="margin:12px 16px 0;background:{{t.card}};border:1px solid {{t.border}};border-radius:16px;padding:8px">
+<a class="row" href="LightSession.dc.html" style="display:flex;align-items:center;gap:12px;padding:8px;border-radius:12px;color:{{t.text}}">
+<div style="width:64px;height:40px;border-radius:10px;background:{{t.green}};color:{{t.onColor}};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px">82%</div>
+<div style="flex:1"><div class="cap">Shacharis</div><div style="font-size:13px;color:{{t.muted}};font-weight:600;margin-top:3px">7:12 – 7:50 AM · 38 min</div></div>
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="{{t.muted}}" stroke-width="2" stroke-linecap="round"></path></svg>
+</a>
+<div style="display:flex;align-items:center;gap:12px;padding:8px;border-top:1px solid {{t.border}}">
+<div style="width:64px;height:40px;border-radius:10px;border:1px dashed {{t.faint}};color:{{t.muted}};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px">1:45</div>
+<div style="flex:1"><div class="cap" style="color:{{t.muted}}">Mincha</div><div style="font-size:13px;color:{{t.muted}};font-weight:600;margin-top:3px">Hold the pen to start</div></div>
+</div>
+</div>
+
+<div style="flex:1"></div>
+<nav style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 0 16px;border-top:1px solid {{t.border}};background:{{t.bar}}">
+<a href="LightMain.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:{{t.text}};padding:4px 0"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 10l8-6 8 6v9H3z" fill="none" stroke="{{t.text}}" stroke-width="1.8" stroke-linejoin="round"></path><path d="M7 15l3-3 2 2 3-4" fill="none" stroke="{{t.text}}" stroke-width="1.6" stroke-linecap="round"></path></svg><span style="font-size:11px;font-weight:700">Today</span></a>
+<a href="LightWeek.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:{{t.muted}};padding:4px 0"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="12" width="3" height="7" rx="1" fill="{{t.muted}}"></rect><rect x="9.5" y="8" width="3" height="11" rx="1" fill="{{t.muted}}"></rect><rect x="16" y="4" width="3" height="15" rx="1" fill="{{t.muted}}"></rect></svg><span style="font-size:11px;font-weight:700">Week</span></a>
+<a href="LightSession.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:{{t.muted}};padding:4px 0"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 4h6a2 2 0 012 2v12a2 2 0 00-2-2H4zM18 4h-6v14a2 2 0 012-2h4z" fill="none" stroke="{{t.muted}}" stroke-width="1.7" stroke-linejoin="round"></path></svg><span style="font-size:11px;font-weight:700">Words</span></a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const dark = {bg:'linear-gradient(180deg,#1E2832 0%,#141A20 45%,#0E1216 100%)',card:'#1A2128',border:'#29323B',bar:'#10151A',track:'#2A333C',text:'#F2F5F7',body:'#C9D1D8',muted:'#8B98A4',faint:'#56626D',green:'#2BD96B',blue:'#3EA2EE',onColor:'#0E1216'};
+const light = {bg:'linear-gradient(180deg,#EEF2F5 0%,#E6EBEF 100%)',card:'#FAFBFC',border:'#D7DEE4',bar:'#F4F6F8',track:'#DCE3E9',text:'#11171C',body:'#34404A',muted:'#5D6A75',faint:'#9AA6B0',green:'#14A653',blue:'#1E7DCB',onColor:'#FFFFFF'};
+return { t: this.props.theme === 'light' ? light : dark };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+web/gen/
+.wrangler/
+*.log
+.env
+.dev.vars
+android/app/build/
+android/.gradle/
+android/build/
+local.properties
+data/private/
+core/features.mjs
+web/core/

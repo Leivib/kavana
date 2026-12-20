@@ -1,0 +1,14 @@
+# Kavana backend (Cloudflare Worker + D1). See README.md for the click-by-click setup.
+name = "kavana-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# The database. Replace the id below with the one Cloudflare shows you after
+# `npx wrangler d1 create kavana` (README.md step 3).
+[[d1_databases]]
+binding = "DB"
+database_name = "kavana"
+database_id = "REPLACE_WITH_D1_ID"
+
+# The personal key (KAVANA_KEY) is NOT stored here. It is a secret:
+#   npx wrangler secret put KAVANA_KEY

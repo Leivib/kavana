@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kavana Week</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{text-decoration:none}
+.cap{font-size:11px;letter-spacing:0.14em;text-transform:uppercase;font-weight:800}
+.c{height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;box-sizing:border-box}
+.d{font-size:10px;font-weight:800;text-align:center;letter-spacing:0.08em}
+.imp{border-radius:12px;padding:10px 12px}
+.bar{height:6px;border-radius:3px;margin-top:8px;position:relative}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:{{t.bg}};color:{{t.text}};font-family:'Manrope',sans-serif;font-size:16px;display:flex;flex-direction:column;overflow:hidden">
+
+<div style="padding:18px 20px 0;display:flex;justify-content:center;align-items:center;gap:10px">
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9 2L4 7l5 5" fill="none" stroke="{{t.muted}}" stroke-width="2" stroke-linecap="round"></path></svg>
+<div class="cap" style="background:{{t.card}};border:1px solid {{t.border}};border-radius:999px;padding:8px 16px">Dec 14 – 20</div>
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="{{t.faint}}" stroke-width="2" stroke-linecap="round"></path></svg>
+</div>
+
+<div style="margin:18px 16px 0;background:{{t.card}};border:1px solid {{t.border}};border-radius:16px;padding:16px 18px;display:flex;justify-content:space-between;align-items:center">
+<div>
+<div class="cap" style="color:{{t.muted}}">Weekly kavana</div>
+<div style="font-size:46px;font-weight:800;letter-spacing:-0.03em;line-height:1.1">74<span style="font-size:20px">%</span></div>
+<div style="font-size:12px;font-weight:800;color:{{t.gText}}">▲ 5 vs last week</div>
+</div>
+<svg width="150" height="70" viewBox="0 0 150 70" aria-hidden="true">
+<path d="M4,56 L28,50 L52,52 L76,40 L100,34 L124,30 L146,16" fill="none" stroke="{{t.green}}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+<circle cx="4" cy="56" r="3" fill="{{t.green}}"></circle><circle cx="28" cy="50" r="3" fill="{{t.green}}"></circle><circle cx="52" cy="52" r="3" fill="{{t.green}}"></circle><circle cx="76" cy="40" r="3" fill="{{t.green}}"></circle><circle cx="100" cy="34" r="3" fill="{{t.green}}"></circle><circle cx="124" cy="30" r="3" fill="{{t.green}}"></circle><circle cx="146" cy="16" r="5" fill="{{t.green}}"></circle>
+</svg>
+</div>
+
+<div style="margin:12px 16px 0;background:{{t.card}};border:1px solid {{t.border}};border-radius:16px;padding:14px 16px">
+<div class="cap">Every tefillah</div>
+<div style="display:grid;grid-template-columns:72px repeat(7,minmax(0,1fr));gap:5px;margin-top:12px;align-items:center">
+<div></div><div class="d" style="color:{{t.muted}}">S</div><div class="d" style="color:{{t.muted}}">M</div><div class="d" style="color:{{t.muted}}">T</div><div class="d" style="color:{{t.muted}}">W</div><div class="d" style="color:{{t.muted}}">T</div><div class="d" style="color:{{t.muted}}">F</div><div class="d" style="color:{{t.text}}">S</div>
+<div class="cap" style="font-size:10px">Shacharis</div>
+<div class="c" style="background:{{t.yellow}};color:{{t.on}}">71</div><div class="c" style="background:{{t.green}};color:{{t.on}}">80</div><div class="c" style="background:{{t.green}};color:{{t.on}}">84</div><div class="c" style="background:{{t.red}};color:{{t.on}}">58</div><div class="c" style="background:{{t.green}};color:{{t.on}}">79</div><div class="c" style="background:{{t.green}};color:{{t.on}}">81</div><div class="c" style="background:{{t.green}};color:{{t.on}};box-shadow:0 0 0 2px {{t.card}},0 0 0 3.5px {{t.text}}">82</div>
+<div class="cap" style="font-size:10px">Mincha</div>
+<div class="c" style="background:{{t.red}};color:{{t.on}}">54</div><div class="c" style="background:{{t.yellow}};color:{{t.on}}">66</div><div class="c" style="background:{{t.yellow}};color:{{t.on}}">70</div><div class="c" style="background:{{t.track}};color:{{t.faint}}">–</div><div class="c" style="background:{{t.yellow}};color:{{t.on}}">68</div><div class="c" style="background:{{t.green}};color:{{t.on}}">77</div><div class="c" style="border:1px dashed {{t.faint}}"></div>
+<div class="cap" style="font-size:10px">Maariv</div>
+<div class="c" style="background:{{t.green}};color:{{t.on}}">76</div><div class="c" style="background:{{t.yellow}};color:{{t.on}}">72</div><div class="c" style="background:{{t.green}};color:{{t.on}}">78</div><div class="c" style="background:{{t.yellow}};color:{{t.on}}">69</div><div class="c" style="background:{{t.yellow}};color:{{t.on}}">73</div><div class="c" style="background:{{t.track}};color:{{t.faint}}">–</div><div class="c" style="border:1px dashed {{t.faint}}"></div>
+</div>
+</div>
+
+<div style="margin:12px 16px 0;background:{{t.card}};border:1px solid {{t.border}};border-radius:16px;padding:14px 14px 12px">
+<div class="cap" style="padding:0 2px">What affects your kavana</div>
+<div style="display:flex;justify-content:space-between;margin:10px 2px 8px"><span class="cap" style="color:{{t.orange}};font-size:10px">▼ Hurts</span><span class="cap" style="color:{{t.gText}};font-size:10px">Helps ▲</span></div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<div class="imp" style="background:{{t.inset}}"><div style="display:flex;justify-content:space-between"><span class="cap" style="font-size:10px">Davened with a minyan</span><span style="font-size:13px;font-weight:800;color:{{t.gText}}">+14%</span></div><div class="bar" style="background:{{t.track}}"><div style="position:absolute;left:50%;width:42%;height:6px;border-radius:3px;background:{{t.green}}"></div></div></div>
+<div class="imp" style="background:{{t.inset}}"><div style="display:flex;justify-content:space-between"><span class="cap" style="font-size:10px">In bed before 11</span><span style="font-size:13px;font-weight:800;color:{{t.gText}}">+9%</span></div><div class="bar" style="background:{{t.track}}"><div style="position:absolute;left:50%;width:27%;height:6px;border-radius:3px;background:{{t.green}}"></div></div></div>
+<div class="imp" style="background:{{t.inset}}"><div style="display:flex;justify-content:space-between"><span class="cap" style="font-size:10px">Reviewed this week's words</span><span style="font-size:13px;font-weight:800;color:{{t.gText}}">+6%</span></div><div class="bar" style="background:{{t.track}}"><div style="position:absolute;left:50%;width:18%;height:6px;border-radius:3px;background:{{t.green}}"></div></div></div>
+<div class="imp" style="background:{{t.inset}}"><div style="display:flex;justify-content:space-between"><span class="cap" style="font-size:10px">Phone before Shacharis</span><span style="font-size:13px;font-weight:800;color:{{t.orange}}">−11%</span></div><div class="bar" style="background:{{t.track}}"><div style="position:absolute;right:50%;width:33%;height:6px;border-radius:3px;background:{{t.orange}}"></div></div></div>
+</div>
+</div>
+
+<div style="flex:1"></div>
+<nav style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 0 16px;border-top:1px solid {{t.border}};background:{{t.bar}}">
+<a href="Main.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:{{t.muted}};padding:4px 0"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 10l8-6 8 6v9H3z" fill="none" stroke="{{t.muted}}" stroke-width="1.8" stroke-linejoin="round"></path><path d="M7 15l3-3 2 2 3-4" fill="none" stroke="{{t.muted}}" stroke-width="1.6" stroke-linecap="round"></path></svg><span style="font-size:11px;font-weight:700">Today</span></a>
+<a href="Week.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:{{t.text}};padding:4px 0"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="3" y="12" width="3" height="7" rx="1" fill="{{t.text}}"></rect><rect x="9.5" y="8" width="3" height="11" rx="1" fill="{{t.text}}"></rect><rect x="16" y="4" width="3" height="15" rx="1" fill="{{t.text}}"></rect></svg><span style="font-size:11px;font-weight:700">Week</span></a>
+<a href="Session.dc.html" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:{{t.muted}};padding:4px 0"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 4h6a2 2 0 012 2v12a2 2 0 00-2-2H4zM18 4h-6v14a2 2 0 012-2h4z" fill="none" stroke="{{t.muted}}" stroke-width="1.7" stroke-linejoin="round"></path></svg><span style="font-size:11px;font-weight:700">Words</span></a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const dark = {gText:'#2BD96B',bg:'linear-gradient(180deg,#1E2832 0%,#141A20 45%,#0E1216 100%)',card:'#1A2128',inset:'#222A32',border:'#29323B',bar:'#10151A',track:'#2A333C',text:'#F2F5F7',muted:'#8B98A4',faint:'#56626D',green:'#2BD96B',yellow:'#F2C94C',red:'#F2765F',orange:'#F5A524',on:'#0E1216'};
+const light = {gText:'#0E7F3E',bg:'linear-gradient(180deg,#EEF2F5 0%,#E6EBEF 100%)',card:'#FAFBFC',inset:'#EEF2F5',border:'#D7DEE4',bar:'#F4F6F8',track:'#DCE3E9',text:'#11171C',muted:'#5D6A75',faint:'#9AA6B0',green:'#5CCB86',yellow:'#F2CF5B',red:'#F09A86',orange:'#C27800',on:'#11171C'};
+return { t: this.props.theme === 'light' ? light : dark };
+}
+}
+</script>
+</body>
+</html>

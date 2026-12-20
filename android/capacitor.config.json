@@ -1,0 +1,8 @@
+{
+  "appId": "org.kavana.app",
+  "appName": "Kavana",
+  "webDir": "../web",
+  "android": {
+    "path": "native"
+  }
+}
