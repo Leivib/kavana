@@ -69,8 +69,9 @@ Files in Espruino `require("Storage")`:
 | `0x05` | `05 L ...` | JSON note of length `L` |
 
 `0xFF` never starts a record, so the first `0xFF` marks the end of a chunk. Data is
-flushed every ~96 bytes (normal mode: about every 30 s; data-logging mode: about every 25 s),
-so a battery bump loses less than that.
+written to flash when ~96 bytes are waiting and at least every 30 s while recording, so a
+battery bump loses at most about 30 s. The firmware never compacts Storage while running;
+`KV.tidy()` (sent by the phone after a sync) compacts and restarts the pen.
 
 Measured with the simulator: normal mode 90-130 bytes a minute (4-5.5 hours in ~30 KB free),
 data-logging mode 190-270 bytes a minute (about 2 hours). The pen reports the real free space
@@ -89,15 +90,16 @@ answers with lines starting with `@`. Everything else on the line stream is igno
 | `KV.time(<phoneMs>)` | `@T<penSec>` (sets clock) |
 | `KV.cfg({...})` | `@C{full cfg}` (merged, saved) |
 | `KV.raw(1)` / `KV.raw(0)` | stream `@R<base64>` every ~200 ms: int16 LE groups `[dtms, ax,ay,az, gx,gy,gz]` / stop |
+| `KV.tidy()` | `@Y1` then the pen compacts its flash and restarts (only if not recording/streaming), else `@Y0` |
 | `KV.stop()` | `@S` ends the current recording now (used before sync if the pen is still "recording" at home) |
 
 Sync order: `hello` -> (if `rec` and `stillFor` >= 60: `stop`) -> for each sid: `get` -> verify
 CRC per chunk -> save on phone -> `ack` -> `time` -> done. Upload item = `{meta, chunksB64:[...], hello, phoneNowMs}`. A session is acked **only after** the phone has saved it.
 
-"Set up pen": `\x03` (stop), `reset(true)`, wait 1.5 s, write `.boot0` in 192-byte pieces
-with `require("Storage").write(".boot0", piece, offset, total)` each answered by `@W<offset>`,
-then check `E.CRC32(require("Storage").read(".boot0"))` against the phone's value (`@V<crc>`),
-then `load()`. Old-app files `kav`, `kavmeta` are erased.
+"Set up pen": `\x03` (stop), `reset(true)`, wait 1.5 s, check room, erase `.boot0` and
+`kvfw`, write the firmware to `kvfw` in 192-byte pieces (each answered by `@W<offset>`), check
+`E.CRC32` of `kvfw` (`@V<crc>`), then write `.boot0` = `eval(require("Storage").read("kvfw"));`
+and `load()`. A copy that stops part way leaves no `.boot0`, so nothing half-written runs. Old-app files `kav`, `kavmeta` are erased.
 
 ## 5. Clock fixing
 

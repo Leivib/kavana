@@ -165,7 +165,7 @@ public class PenSync {
         JSONObject hello = hello();
         // The pen still thinks it is recording but has been still for a minute or more
         // (it is on the table at home): end that recording so it can be synced now.
-        if (hello.optBoolean("rec", false) && !hello.isNull("stillFor") && hello.optDouble("stillFor", 0) >= 60) {
+        if (hello.optBoolean("rec", false) && !hello.isNull("stillFor") && hello.optDouble("stillFor", 0) >= 300) { // = the pen's auto-stop; never cut Shemoneh Esrei
             lines.clear();
             send("KV.stop()");
             waitFor("@S", 10000);

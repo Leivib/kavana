@@ -71,7 +71,8 @@ export function makePuck({ flash = null, capacity = 40000 } = {}) {
     setWatch: (fn, p, opts) => { watch = fn; },
     LED1: pin('red'), LED2: pin('green'), LED3: pin('blue'), BTN: pin('btn'),
     Bluetooth: { println: (s) => out.push(String(s)) },
-    NRF: { setAdvertising: (a, o) => { advertising = o; }, getAddress: () => 'aa:bb:cc:dd:ee:ff public' },
+    NRF: { setAdvertising: (a, o) => { advertising = o; }, getAddress: () => 'aa:bb:cc:dd:ee:ff public', on: (ev, fn) => { listeners['nrf:' + ev] = fn; } },
+    load: () => { api.reloaded = (api.reloaded || 0) + 1; },
     Puck: {
       on: (ev, fn) => { listeners[ev] = fn; },
       accelOn: (r) => { accelRate = r; },
@@ -103,6 +104,7 @@ export function makePuck({ flash = null, capacity = 40000 } = {}) {
     accel(ax, ay, az, gx, gy, gz) {
       listeners.accel({ acc: { x: ax, y: ay, z: az }, gyro: { x: gx || 0, y: gy || 0, z: gz || 0 } });
     },
+    disconnect() { if (listeners['nrf:disconnect']) listeners['nrf:disconnect'](); },
     press(holdSec) {
       watch({ state: true, time: now });
       api.advance(holdSec);

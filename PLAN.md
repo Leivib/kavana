@@ -15,7 +15,7 @@ Last updated: 2026-12-20.
 | Button: hold 1 s = start/stop (acts at 1 s, while still held); quick tap = blue/red status | Built, tested |
 | Lights: 1 s solid + 3 blinks, green start / red stop, nothing while davening | Built |
 | Low power: 1.6 checks/s when idle, 26/s + gyro only while recording, slow advertising | Built. Estimate 2½–4 months on a CR2032 (`docs/BATTERY.md`). Real drain shows after a few syncs. |
-| Several sessions stored at once, safe through battery bumps (flushes about every 30 s), cleared only after the phone confirms | Built, tested (battery bump test) |
+| Several sessions stored at once, safe through battery bumps (written to flash at least every 30 s), cleared only after the phone confirms | Built, tested (battery bump test) |
 | Pen clock sent at sync; times fixed if the clock reset | Built, tested (3 cases) |
 | Merge sessions < 10 min apart (e.g. a long Shemoneh Esrei), drop < 2 min | Built, tested |
 | Flag recordings that look like the pen being carried, not davening | Built, tested |
@@ -25,7 +25,7 @@ Last updated: 2026-12-20.
 
 | Item | Status |
 |---|---|
-| Data-logging mode: summary every second (movement, peak, sweep direction, still, spike, button) | Built. Holds about 2 hours (normal mode 4–5 hours). The pen reports real free space at each sync. |
+| Data-logging mode: summary every second (movement, peak, sweep direction, still, spike, button) | Built. On simulated motion, roughly 1½–2½ hours fit (normal mode 4–5½ hours), assuming ~30 KB free. **Not yet checked on the real Puck**: the pen reports its real free space at each sync. |
 | App downloads raw logs; server keeps them so everything can be re-run | Built (worker stores raw; `/api/reprocess`) |
 | Replay tool (`tools/replay.mjs`) and tuning tool (`tools/tune.mjs`) with automated targets | Built; tried on synthetic examples |
 | Line return: max one per 1.5 s, only a fast sweep back after moving along the line | Built (`core/detect.js`) |

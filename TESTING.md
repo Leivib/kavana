@@ -14,9 +14,10 @@ and the app open at your Kavana web address (or the installed app).
      the CSV import (step 7), not from the pen.
 4. Check: quick-tap the pen's button. A **red** flash means "set up, not recording". 
 
-If the pen ever stops responding: take the battery out, hold the button, put the battery
-back while holding, release when the green light comes on. That boots without the Kavana
-software. Then do **Set up pen** again.
+If the pen ever stops responding or Set up pen stops part way: keep the phone right next to
+the pen and tap **Set up pen** again. It works even when the Kavana software is broken or
+missing, and your recordings on the pen are kept. If the phone can't find the pen at all,
+take the battery out for 10 seconds, put it back, and try again.
 
 ## 1. Lights: what they mean
 
@@ -67,8 +68,9 @@ After a sync you'll see a summary: what the pen sensed next to what was counted,
 
 The detection rules start with rough values. They get good by tuning on your real davening.
 
-1. Settings → turn on **Data-logging mode** (stores a summary every second; the pen then holds
-   about 2 hours, so sync every day).
+1. Settings → turn on **Data-logging mode** (stores a summary every second). On simulated
+   motion the pen then holds roughly 1½–2½ hours; the real figure shows in Settings after a
+   sync ("room for about N hours"). Sync every day while it's on.
 2. After davening, sync, open the session → **•••** → **Label for tuning** and fill in what you
    know: how long it really was, how many marks you made, and roughly where.
    Example: "35 min, marked twice, around Ashrei".
@@ -78,6 +80,13 @@ The detection rules start with rough values. They get good by tuning on your rea
    `node tools/fetch-labeled.mjs` then `node tools/tune.mjs data/private/labeled/`.
    It prints whether the targets are met: **marks 9 out of 10 right** with almost no false
    ones, and **lines within 15%**.
+
+## 6½. Check the pen's storage once (important)
+
+After a few days of record → sync → record, look at Settings → pen storage after each sync.
+"Room for about N hours" should go back up after every sync (the pen tidies its memory and
+restarts itself quietly after a sync when it's getting full). If it keeps going down, tell me:
+that's a known risk on the real Puck that the computer tests can't show.
 
 ## 7. Bring over the old app's history
 

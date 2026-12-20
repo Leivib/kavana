@@ -9,9 +9,10 @@ website can't do: **sync the pen by itself when you walk in the door.**
 
 ### Install the app (one time, then again for each update)
 
-1. On your phone, open **github.com** in Chrome (or the GitHub app) and sign in.
-2. Go to the **kavana** project.
-3. Tap **Releases** (on the main page, scroll down to find it on the right side or under "About").
+1. On your phone, open **github.com** in Chrome and sign in. Go to the **kavana** project.
+2. Make a fresh app: tap **Actions** → **Android APK** → **Run workflow** → **Run workflow**.
+   Wait about 10 minutes until it shows a green tick. (Only needed when there's a new version.)
+3. Back on the project's main page, tap **Releases** (on the main page, scroll down to find it on the right side or under "About").
 4. Tap **Kavana app (latest)**.
 5. Under **Assets**, tap **kavana.apk**. It downloads (about 5 to 10 MB).
 6. When it finishes, tap **Open** on the download message (or open your **Downloads** and tap
@@ -116,9 +117,11 @@ loaded inside the app, so it doesn't matter that the Cloudflare Pages build lack
 
 GitHub Actions does it on every push to `main` (`.github/workflows/android.yml`):
 `node tools/build.mjs` → `npm ci` in `android/` → `npm run sync` → `./gradlew assembleDebug` in
-`android/native` (JDK 21, Android SDK 35) → uploads `kavana.apk` as an artifact and to the
-release tagged **latest-apk** (replaced every time). You can also run it by hand from the
-Actions tab (**Run workflow**).
+`android/native` (JDK 21, Android SDK 35) → uploads `kavana.apk` as a build artifact. The
+**latest-apk** release (what you download on the phone) is only updated when you start the
+build by hand: Actions tab → **Android APK** → **Run workflow**. The first build also saves the
+signing key into the repo (`android/native/kavana-debug.keystore`, a debug key) so every
+later APK installs as an update without losing data.
 
 On a computer with JDK 21 and the Android SDK: `cd android && npm ci && npm run build:apk`.
 

@@ -7,7 +7,7 @@
  *  - Idle: checks for motion 1.6 times a second (very low power).
  *  - About 20 s of steady pointing -> starts recording (green: 1 s on + 3 blinks).
  *  - Recording: 26 samples a second, writes a 3-byte summary per second plus
- *    "candidate" events into flash, flushed at least every 16 s.
+ *    "candidate" events into flash, flushed at least every 30 s.
  *  - 5 minutes still -> stops; the end time is the last movement (red signal).
  *  - Button: hold 1 s = start/stop. Quick tap = status (blue = recording,
  *    red = not). No other lights.
@@ -26,6 +26,11 @@ var CFG = {
 })();
 var BOOT = S.readJSON("kvboot", 1) || { n: 0, sid: 0 };
 BOOT.n++;
+/* if kvboot was ever lost, never reuse the id of a recording still on the pen */
+S.list(/^kvm/).forEach(function (f) {
+  var v = parseInt(f.substr(3), 36);
+  if (v > BOOT.sid) BOOT.sid = v;
+});
 S.writeJSON("kvboot", BOOT);
 
 var REC = null;      /* current recording */
@@ -76,8 +81,9 @@ function flush() {
   if (REC.off + data.length > CHUNK || REC.n < 0) {
     /* start a new chunk; it begins with a time marker */
     if (S.getFree() < CHUNK + 600) {
-      try { S.compact(); } catch (e) { }
-      if (S.getFree() < CHUNK + 600) { REC.full = 1; return; }
+      /* never compact while running: it moves flash that our own code lives in.
+         The phone tidies up (KV.tidy) after a sync instead. */
+      REC.full = 1; return;
     }
     REC.n++;
     var head = [4, startSec & 255, (startSec >> 8) & 255, (startSec >> 16) & 255, (startSec >> 24) & 255];
@@ -306,22 +312,33 @@ var KV = {
     adv();
   },
   time: function (phoneMs) {
-    setTime(phoneMs / 1000);
+    /* changing the clock mid-recording would make the recorder "catch up" over
+       the jump (after a battery change that is decades); set it after it stops */
+    if (!REC) setTime(phoneMs / 1000);
     Bluetooth.println("@T" + getTime());
   },
   cfg: function (c) {
     for (var k in c) CFG[k] = c[k];
     S.writeJSON("kvcfg", CFG);
     AUTO = KVAuto(CFG.auto);
+    if (REC) AUTO.started(REC.last);
     Bluetooth.println("@C" + JSON.stringify(CFG));
   },
   raw: function (on) {
     if (on && REC) stopRec("phone", REC.last);
     RAW = on ? 1 : 0;
+    if (rawTimer) clearTimeout(rawTimer);
+    rawTimer = RAW ? setTimeout(function () { KV.raw(0); }, 600000) : 0; /* 10 min max */
     RAWBUF = [];
     if (RAW) { Puck.accelOn(26); }
     else if (!REC) { Puck.accelOn(1.6); }
     Bluetooth.println("@r" + RAW);
+  },
+  /* after a sync, when nothing is recording: reclaim erased space, then restart */
+  tidy: function () {
+    if (REC || RAW) { Bluetooth.println("@Y0"); return; }
+    Bluetooth.println("@Y1");
+    setTimeout(function () { S.compact(); load(); }, 500);
   },
   stop: function () {
     if (REC) stopRec("phone", REC.last);
@@ -341,5 +358,12 @@ sessionIds().forEach(function (sid) {
     S.writeJSON("kvm" + sid, m);
   }
 });
+var rawTimer = 0;
+/* calibration streaming must never outlive the connection */
+NRF.on("disconnect", function () {
+  if (RAW) { RAW = 0; RAWBUF = []; if (rawTimer) clearTimeout(rawTimer); rawTimer = 0; if (!REC) Puck.accelOn(1.6); }
+});
+/* flush to flash at least every 30 s while recording (battery bump safety) */
+setInterval(function () { if (REC) flush(); }, 30000);
 Puck.accelOn(1.6);
 adv();

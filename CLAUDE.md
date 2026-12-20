@@ -23,9 +23,13 @@ owner's brief), `PLAN.md` (status) and `docs/SPEC.md` (how the parts talk) first
 One user: Leivi, davening with the pen in shul, syncing at home. What can break:
 - **Lost recordings**: a firmware bug can stop recording or corrupt flash; a sync that acks
   before the phone saved the data deletes it from the pen. Acks must stay after a verified save.
-- **A bricked or silent pen**: bad code in `.boot0` runs at every power-up. Keep the button
-  and Bluetooth working; recovery is holding the button while inserting the battery
-  (Espruino skips saved code), then "Set up pen" again.
+- **A bricked or silent pen**: code in Storage runs at every power-up. "Set up pen" erases
+  `.boot0` first, writes the firmware to `kvfw`, checks its CRC, and only then writes a
+  one-line `.boot0` that runs it, so a cut-off copy never runs. Recovery = run Set up pen
+  again (it sends Ctrl-C over the Bluetooth console). Holding the button at power-up probably does
+  NOT skip `.boot0` on a Puck (from reading Espruino source; not tested).
+- **Flash compaction**: never call `Storage.compact()` while the firmware runs (its code lives
+  in flash). `KV.tidy()` compacts and `load()`s after a sync; verify on the real Puck.
 - **Wrong numbers that look right**: thresholds tuned on synthetic data, a clock that was
   reset, or a mark placed in the wrong section. Show confidence, keep raw data, allow fixes.
 - **Battery**: the target is at least a month on a CR2032; recording at a high rate all the

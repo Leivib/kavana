@@ -156,3 +156,47 @@ test('data-logging mode: a 25-minute session over many storage blocks decodes ex
   assert.ok((40000 - 10500) / perMin >= 60, `logging mode fits ${((40000 - 10500) / perMin).toFixed(0)} minutes (${perMin.toFixed(0)} B/min)`);
   void startT;
 });
+
+test('calibration streaming stops when the phone disconnects, so recording still works', () => {
+  const puck = makePuck().boot();
+  puck.cmd('KV.raw(1)');
+  assert.equal(puck.rate, 26);
+  puck.disconnect();
+  assert.equal(puck.rate, 1.6, 'back to idle watching');
+  const { samples } = simulate([{ type: 'lines', n: 15, secPerLine: 3 }], { t0: puck.now + 0.5 });
+  play(puck, samples);
+  assert.equal(puck.rate, 26, 'auto-start works again');
+});
+
+test('setting the clock during a recording is ignored (no huge catch-up after a battery change)', () => {
+  const puck = makePuck().boot();
+  puck.press(1.2);
+  const before = puck.now;
+  const out = puck.cmd('KV.time(' + Date.UTC(2026, 11, 20) + ')');
+  assert.ok(out[0].startsWith('@T'));
+  assert.ok(Math.abs(puck.now - before) < 1, 'clock unchanged while recording');
+  puck.press(1.2);
+  puck.cmd('KV.time(' + Date.UTC(2026, 11, 20) + ')');
+  assert.ok(puck.now > 1.7e9, 'set after the recording stopped');
+});
+
+test('a lost kvboot file never reuses the id of an unsynced recording', () => {
+  const puck = makePuck().boot();
+  puck.press(1.2); stillFor(puck, 20); puck.press(1.2);
+  puck.press(1.2); stillFor(puck, 20); puck.press(1.2);
+  puck.files.delete('kvboot');
+  const p2 = makePuck({ flash: puck.files }).boot();
+  p2.press(1.2); stillFor(p2, 20); p2.press(1.2);
+  const h = JSON.parse(p2.cmd('KV.hello(0)')[0].slice(2));
+  assert.equal(h.s.length, 3, 'three separate recordings kept: ' + h.s.join(','));
+});
+
+test('KV.tidy only restarts the pen when nothing is recording', () => {
+  const puck = makePuck().boot();
+  puck.press(1.2);
+  assert.deepEqual(puck.cmd('KV.tidy()'), ['@Y0']);
+  puck.press(1.2);
+  assert.deepEqual(puck.cmd('KV.tidy()'), ['@Y1']);
+  puck.advance(1);
+  assert.equal(puck.reloaded, 1);
+});

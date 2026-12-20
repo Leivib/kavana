@@ -87,6 +87,7 @@ function KVFeatures(opts) {
     if (t0 === null) t0 = t;
     var rel = t - t0;
     var si = Math.floor(rel);
+    if (si - secIdx > 5) { closeSecond(); secIdx = si; } /* clock jumped: don't loop over it */
     while (si > secIdx) { closeSecond(); secIdx++; }
     if (px === null) { px = ax; py = ay; pz = az; return; }
     var j = Math.abs(ax - px) + Math.abs(ay - py) + Math.abs(az - pz);

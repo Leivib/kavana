@@ -82,28 +82,40 @@ export async function setupPen(onProgress = () => {}) {
   await pen.write('\x10reset(true);\n');
   await sleep(1500);
   // Room check BEFORE erasing anything, so a full pen never ends up with no software.
-  const roomJs = `var S=require("Storage");var b=S.read(".boot0");var r=S.getFree()+(b?b.length:0);if(r<${total + 256}){S.compact();b=S.read(".boot0");r=S.getFree()+(b?b.length:0);}print("@F"+r)`;
+  const roomJs = `var S=require("Storage");var b=S.read(".boot0"),f=S.read("kvfw");var r=S.getFree()+(b?b.length:0)+(f?f.length:0);if(r<${total + 256}){S.compact();r=S.getFree()+(b?b.length:0)+(f?f.length:0);}print("@F"+r)`;
   const room = Number((await pen.cmd(roomJs, '@F', 20000, 'how much room it has')).slice(2));
   if (!(room >= total + 256)) throw new BleError('The pen is too full to take the software. Sync it first, then try again. Nothing was changed.');
-  // Old-app files (kav, kavmeta) go; Kavana recordings (kvm*, kvd*) and settings (kvcfg) stay.
-  await pen.cmd('var S=require("Storage");S.erase(".boot0");S.erase("kav");S.erase("kavmeta");print("@X")', '@X', 8000, 'a reply after clearing');
+  // Safe order: first remove the start-up file, so a half-finished copy can never run.
+  // The software goes into "kvfw"; only after its check number matches does ".boot0"
+  // get one line that starts it. Old-app files (kav, kavmeta) go; Kavana recordings
+  // (kvm*, kvd*) and settings (kvcfg) stay.
+  await pen.cmd('var S=require("Storage");S.erase(".boot0");S.erase("kvfw");S.erase("kav");S.erase("kavmeta");print("@X")', '@X', 8000, 'a reply after clearing');
+  const NO_SOFTWARE = 'The pen has no Kavana software right now (your recordings on it are safe). Keep the phone close and tap Set up pen again.';
 
-  for (let off = 0; off < total; off += 192) {
-    const piece = body.slice(off, off + 192);
-    const b64 = btoa(piece);
-    const js = off === 0
-      ? `require("Storage").write(".boot0",atob("${b64}"),0,${total});print("@W0")`
-      : `require("Storage").write(".boot0",atob("${b64}"),${off});print("@W${off}")`;
-    const want = `@W${off}`;
-    await pen.cmd(js, (l) => l === want, 8000, 'a write receipt');
-    onProgress(`Copying to the pen… ${Math.round(((off + piece.length) / total) * 100)}%`, 0.05 + 0.85 * ((off + piece.length) / total));
+  try {
+    for (let off = 0; off < total; off += 192) {
+      const piece = body.slice(off, off + 192);
+      const b64 = btoa(piece);
+      const js = off === 0
+        ? `require("Storage").write("kvfw",atob("${b64}"),0,${total});print("@W0")`
+        : `require("Storage").write("kvfw",atob("${b64}"),${off});print("@W${off}")`;
+      const want = `@W${off}`;
+      await pen.cmd(js, (l) => l === want, 8000, 'a write receipt');
+      onProgress(`Copying to the pen… ${Math.round(((off + piece.length) / total) * 100)}%`, 0.05 + 0.85 * ((off + piece.length) / total));
+    }
+  } catch (e) {
+    throw new BleError(`The copy stopped part way (${e.message}). ${NO_SOFTWARE}`);
   }
 
   onProgress('Checking the copy…', 0.92);
   const want = crc32(byteStringToBytes(body));
-  const v = await pen.cmd('print("@V"+E.CRC32(require("Storage").read(".boot0")))', '@V', 10000, 'its check number');
+  const v = await pen.cmd('print("@V"+E.CRC32(require("Storage").read("kvfw")))', '@V', 10000, 'its check number');
   const got = Number(v.slice(2)) >>> 0;
-  if (got !== want) throw new BleError('The copy on the pen does not match. Nothing was started. Please try Set up pen again.');
+  if (got !== want) {
+    try { await pen.cmd('require("Storage").erase("kvfw");print("@X")', '@X', 5000, 'a reply'); } catch { /* ignore */ }
+    throw new BleError(`The copy on the pen did not match. ${NO_SOFTWARE}`);
+  }
+  await pen.cmd('require("Storage").write(".boot0","eval(require(\\"Storage\\").read(\\"kvfw\\"));");print("@X")', '@X', 8000, 'a reply after the start-up file');
 
   onProgress('Starting the pen software…', 0.96);
   await pen.write('\x10load();\n');
@@ -216,8 +228,9 @@ export async function syncPen(onProgress = () => {}) {
   onProgress('Connecting to the pen…', 0);
   db.persist();
   let h = await hello();
-  if (h.rec && (h.stillFor ?? 0) >= 60) {
-    // The pen is "recording" but has been still for a minute: we're home. End it so it can sync.
+  // 300 s = the pen's own auto-stop: never cut a davening at Shemoneh Esrei (3+ min still)
+  if (h.rec && (h.stillFor ?? 0) >= 300) {
+    // The pen is "recording" but has been still for 5 minutes: it is about to stop by itself. End it now.
     onProgress('Ending the recording on the pen…', 0.05);
     try { await pen.cmd('KV.stop()', '@S', 5000, 'a stop receipt'); h = await hello(); } catch (e) { console.warn(e); }
   }
@@ -246,7 +259,13 @@ export async function syncPen(onProgress = () => {}) {
   }
   try { await applyPendingCfg(); } catch (e) { console.warn('pending settings not sent', e); }
   onProgress('Setting the pen clock…', 0.95);
-  try { await pen.cmd(`KV.time(${Date.now()})`, '@T', 5000, 'a clock receipt'); } catch (e) { console.warn(e); }
+  // the pen ignores a clock change while recording; only send it when it isn't
+  if (!h.rec) { try { await pen.cmd(`KV.time(${Date.now()})`, '@T', 5000, 'a clock receipt'); } catch (e) { console.warn(e); } }
+  // Deleted recordings still take room until the pen tidies its flash. It must not do that
+  // while running (its own code lives there), so it tidies and restarts itself now.
+  if (!h.rec && saved.length && (h.free ?? Infinity) < 15000) {
+    try { await pen.cmd('KV.tidy()', (l) => l === '@Y1' || l === '@Y0', 5000, 'a tidy receipt'); } catch (e) { console.warn(e); }
+  }
   savePenInfo({ lastSync: Date.now(), waiting: 0 });
   return { hello: h, saved, stillRecording: !!h.rec };
 }
