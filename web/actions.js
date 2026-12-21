@@ -78,6 +78,12 @@ export async function runSync() {
       mergeIngest(res);
       await refresh();
     }
+    if (r.saved.length && res && !res.sessions?.length && (res.dropped || 0) > 0) {
+      // synced fine, but every recording was too short (or only stillness) to count
+      toast(`Synced. ${res.dropped === 1 ? 'That recording was' : `Those ${res.dropped} recordings were`} shorter than 2 minutes of davening, so ${res.dropped === 1 ? "it isn't" : "they aren't"} shown (a quick button test doesn't count). Point along lines for 3+ minutes to see one.${penLine ? ' ' + penLine + '.' : ''}`, 9000);
+      changed();
+      return;
+    }
     if (!r.saved.length && !res?.sessions?.length) {
       toast(`${r.stillRecording ? 'The pen is still recording. Nothing finished to sync yet.' : 'All synced. Nothing new on the pen.'}${penLine ? ' ' + penLine + '.' : ''}`, 5000);
       changed();

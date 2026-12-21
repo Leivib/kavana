@@ -193,3 +193,17 @@ test('chazaras hashatz: a 9-minute still pause (pen auto-stops at 5) is joined b
   const out2 = processPenItems([items[0], { ...items[1], meta: metaC }], { tz: 'America/New_York' });
   assert.equal(out2.sessions.length, 2);
 });
+
+test('calibration uses what it got: only 6 lines and soft taps still give settings, never a restart', () => {
+  const { samples } = simulate([
+    { type: 'still', sec: 2 }, { type: 'lines', n: 6, secPerLine: 3 }, { type: 'still', sec: 6 },
+    { type: 'tap2', gap: 0.25 }, { type: 'still', sec: 1 },
+  ], { tapG: 0.25, seed: 4 });
+  const t0 = samples[0][0];
+  const T = samples.at(-1)[0];
+  const cal = calibrate(samples, { lines: [t0, T - 9], still: [T - 8, T - 3.5], taps: [T - 3.5, T] });
+  assert.equal(cal.ok, true, JSON.stringify(cal.problems || cal.notes));
+  assert.ok(cal.params.line, 'line setting from 6 lines');
+  assert.ok(cal.params.tap, 'tap setting from one soft double tap');
+  assert.ok(cal.params.tap.minMag > 0);
+});

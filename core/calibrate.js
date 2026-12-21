@@ -35,78 +35,88 @@ export function principalAxis(samples) {
 }
 
 export function calibrate(samples, phases, { expectLines = 10, expectMarks = 2 } = {}) {
-  const inPhase = (name) => samples.filter((s) => s[0] >= phases[name][0] && s[0] < phases[name][1]);
+  // Uses whatever was measured. A part that came out short becomes a note, never a stop:
+  // only a part with nothing usable at all keeps the starter value for that part.
+  const inPhase = (name) => (phases[name] ? samples.filter((s) => s[0] >= phases[name][0] && s[0] < phases[name][1]) : []);
   const L = inPhase('lines'), ST = inPhase('still'), TP = inPhase('taps');
-  const problems = [];
-  if (L.length < 26 * 15) problems.push('The lines part was too short. Point along all 10 lines.');
-  if (ST.length < 26 * 3) problems.push('The hold-still part was too short.');
-  if (TP.length < 26 * 2) problems.push('The double-tap part was too short.');
-  if (problems.length) return { ok: false, problems };
+  const notes = [];
+  if (L.length < 26 * 3) return { ok: false, problems: ['Almost nothing was recorded while pointing along lines. Keep the pen connected and point for at least 10 seconds.'] };
 
   const axis = principalAxis(L);
-  // 1) stillness: how much the pen jitters when you hold it still
   const loose = { spikeGate: 400, sweepGate: 800, axis };
-  const still = runFeaturesFn(ST, loose);
-  const stillE = still.seconds.map((s) => KVdec(s.e));
-  const stillJerk = Math.max(20, Math.round((quantile(stillE, 0.9) || 20) * 2));
+
+  // 1) stillness: how much the pen jitters when you hold it still (starter value if no still part)
+  let stillJerk = null;
+  if (ST.length >= 26) {
+    const stillE = runFeaturesFn(ST, loose).seconds.map((s) => KVdec(s.e));
+    stillJerk = Math.max(20, Math.round((quantile(stillE, 0.9) || 20) * 2));
+  } else notes.push('The hold-still part was very short, so stillness keeps its starting value.');
 
   // 2) line returns: the biggest sweeps in the lines part are your returns
   const lines = runFeaturesFn(L, loose);
   const sweeps = lines.events.filter((e) => e.kind === KIND.SWEEP_POS).map((e) => ({ mag: KVdec(e.a), along: KVdec(e.b), t: e.t }));
-  const top = [...sweeps].sort((a, b) => b.mag - a.mag).slice(0, expectLines - 1); // 10 lines -> 9 or 10 returns
-  if (top.length < Math.ceil(expectLines * 0.6)) problems.push(`Only ${top.length} returns were seen. Make a clear sweep back to the start of each line.`);
-  const others = sweeps.filter((s) => !top.includes(s));
-  const minTop = Math.min(...top.map((s) => s.mag));
-  const maxOther = others.length ? Math.max(...others.map((s) => s.mag)) : 0;
-  // put the line between your returns and everything else, closer to the returns' side
-  const minPeak = Math.round(maxOther > 0 && maxOther < minTop ? maxOther + 0.6 * (minTop - maxOther) : 0.6 * minTop);
-  const minAlong = Math.round(0.35 * (median(top.map((s) => s.along)) || 0));
-  const rt = top.map((s) => s.t).sort((a, b) => a - b);
-  const quickest = rt.length > 1 ? Math.min(...rt.slice(1).map((t, i) => t - rt[i])) : null;
+  const top = [...sweeps].sort((a, b) => b.mag - a.mag).slice(0, expectLines - 1);
+  let line = null, minTop = null, quickest = null;
+  if (top.length >= 2) {
+    const others = sweeps.filter((s) => !top.includes(s));
+    minTop = Math.min(...top.map((s) => s.mag));
+    const maxOther = others.length ? Math.max(...others.map((s) => s.mag)) : 0;
+    const minPeak = Math.round(maxOther > 0 && maxOther < minTop ? maxOther + 0.6 * (minTop - maxOther) : 0.6 * minTop);
+    const minAlong = Math.round(0.35 * (median(top.map((s) => s.along)) || 0));
+    line = { minPeak, minAlong, sign: 1 };
+    const rt = top.map((s) => s.t).sort((a, b) => a - b);
+    quickest = rt.length > 1 ? Math.min(...rt.slice(1).map((t, i) => t - rt[i])) : null;
+    if (top.length < expectLines - 1) notes.push(`It felt ${top.length} line returns; that is enough to set your line setting.`);
+  } else notes.push('Too few line returns were felt, so line counting keeps its starting setting.');
 
-  // 3) taps: the biggest spikes in the tap part are your taps
-  const taps = runFeaturesFn(TP, loose);
-  const spikes = taps.events.filter((e) => e.kind === KIND.SPIKE).map((e) => ({ mag: KVdec(e.a), pre: KVdec(e.b), t: e.t }));
-  const topTaps = [...spikes].sort((a, b) => b.mag - a.mag).slice(0, expectMarks * 2);
-  if (topTaps.length < expectMarks * 2) problems.push(`Only ${topTaps.length} taps were felt. Tap the pen tip firmly on the page, twice quickly, then again.`);
+  // 3) taps: the biggest spikes in the tap part. Normal taps count: a softer gate, and one
+  //    double tap is enough.
   const lineJerks = lines.seconds.map((s) => KVdec(s.pk));
-  const minTap = Math.min(...topTaps.map((s) => s.mag));
   const readingPeak = quantile(lineJerks, 0.95) || 0;
-  const minMag = Math.round(Math.max(readingPeak * 1.2, 0.5 * minTap));
-  if (minMag >= minTap) problems.push('Your taps were not much sharper than normal pointing. Tap a little harder.');
-  const tapTimes = topTaps.map((s) => s.t).sort((a, b) => a - b);
-  const tapGaps = [];
-  for (let i = 0; i + 1 < tapTimes.length; i += 2) tapGaps.push(tapTimes[i + 1] - tapTimes[i]);
-  const maxPre = Math.round(Math.max(stillJerk * 2, quantile(topTaps.map((s) => s.pre), 1) * 1.5));
+  let tap = null, minTap = null, tapGaps = [];
+  if (TP.length >= 13) {
+    const taps = runFeaturesFn(TP, { ...loose, spikeGate: 150 });
+    const spikes = taps.events.filter((e) => e.kind === KIND.SPIKE).map((e) => ({ mag: KVdec(e.a), pre: KVdec(e.b), t: e.t }));
+    const topTaps = [...spikes].sort((a, b) => b.mag - a.mag).slice(0, expectMarks * 2);
+    if (topTaps.length >= 2) {
+      minTap = Math.min(...topTaps.map((s) => s.mag));
+      // just under your softest tap; above normal pointing when the taps allow it
+      let minMag = Math.round(0.6 * minTap);
+      if (readingPeak * 1.1 < 0.9 * minTap) minMag = Math.round(Math.max(minMag, readingPeak * 1.1));
+      else notes.push('Your taps were about as strong as normal pointing, so a mark may sometimes be missed or counted by mistake. That gets tuned later from real davening.');
+      const tapTimes = topTaps.map((s) => s.t).sort((a, b) => a - b);
+      for (let i = 0; i + 1 < tapTimes.length; i += 2) tapGaps.push(tapTimes[i + 1] - tapTimes[i]);
+      const maxPre = Math.round(Math.max((stillJerk || 160) * 2, quantile(topTaps.map((s) => s.pre), 1) * 1.5));
+      tap = { minMag, maxPre };
+      if (topTaps.length < expectMarks * 2) notes.push(`It felt ${topTaps.length} taps; that is enough to set your tap setting.`);
+    } else notes.push('No clear taps were felt, so taps keep their starting setting.');
+  } else notes.push('The tap part was very short, so taps keep their starting setting.');
+
+  if (!line && !tap && stillJerk == null) return { ok: false, problems: notes };
 
   // posture while pointing (for auto-start): average gravity direction
   const g = [0, 1, 2].map((i) => L.reduce((a, s) => a + s[1 + i], 0) / L.length);
   const gn = Math.hypot(...g) || 1;
 
-  const params = {
-    source: 'calibrated',
-    tap: { minMag, maxPre },
-    line: { minPeak, minAlong, sign: 1 },
-  };
-  const pen = {
-    feat: {
-      axis: axis.map((x) => Math.round(x * 1000) / 1000),
-      stillJerk,
-      spikeGate: Math.round(minMag * 0.5),
-      sweepGate: Math.round(minPeak * 0.5),
-    },
-    auto: { posture: g.map((x) => Math.round(1000 * x / gn) / 1000), idleMove: Math.max(30, stillJerk) },
-  };
+  const params = { source: 'calibrated' };
+  if (tap) params.tap = tap;
+  if (line) params.line = line;
+  const feat = { axis: axis.map((x) => Math.round(x * 1000) / 1000) };
+  if (stillJerk != null) feat.stillJerk = stillJerk;
+  if (tap) feat.spikeGate = Math.round(Math.min(tap.minMag * 0.5, 1200));
+  if (line) feat.sweepGate = Math.round(line.minPeak * 0.5);
+  const pen = { feat, auto: { posture: g.map((x) => Math.round(1000 * x / gn) / 1000), idleMove: Math.max(30, stillJerk || 120) } };
+  const plain = [];
+  if (line) plain.push(`Line returns: a sweep back faster than ${line.minPeak} counts (your returns measured ${Math.round(minTop)} and up).`);
+  if (tap) plain.push(`Taps: a jolt bigger than ${tap.minMag} counts (your taps measured ${Math.round(minTap)} and up; normal pointing peaks around ${Math.round(readingPeak)}).`);
+  if (stillJerk != null) plain.push(`Still: jitter under ${stillJerk} counts as holding still.`);
   return {
-    ok: problems.length === 0,
-    problems,
+    ok: true,
+    problems: [],
+    notes,
     params,
     pen,
-    seen: { returns: top.length, taps: topTaps.length, tapGaps, quickestLine: quickest },
-    plain: [
-      `Line returns: a sweep back faster than ${minPeak} counts (your returns measured ${Math.round(minTop)} and up).`,
-      `Taps: a jolt bigger than ${minMag} counts (your taps measured ${Math.round(minTap)} and up; normal pointing peaks around ${Math.round(readingPeak)}).`,
-      `Still: jitter under ${stillJerk} counts as holding still.`,
-    ],
+    seen: { returns: top.length, taps: tapGaps.length * 2, tapGaps, quickestLine: quickest },
+    plain,
   };
 }

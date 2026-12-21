@@ -149,16 +149,19 @@ async function next(box) {
 function drawResult(box) {
   const r = S.result || { ok: false, problems: ['Nothing was recorded.'] };
   if (!r.ok) {
-    box.innerHTML = `<div class="card pad" style="margin-top:14px"><h2 style="font-size:20px;margin:0">Let's try that again</h2>
+    box.innerHTML = `<div class="card pad" style="margin-top:14px"><h2 style="font-size:20px;margin:0">Not enough was recorded</h2><p style="font-size:15px;line-height:1.45;color:var(--body);margin:10px 0 0">Your pen keeps its starting settings, which work for recording. You can calibrate again any time.</p>
 ${(r.problems || []).map((p) => `<p style="font-size:15px;line-height:1.45;color:var(--body);margin:10px 0 0">${esc(p)}</p>`).join('')}</div>
-<button class="btn primary block" id="again" style="margin-top:14px">Try again</button>`;
+<button class="btn primary block" id="leave" style="margin-top:14px">Done</button>
+<button class="btn block" id="again" style="margin-top:10px">Do it again</button>`;
     box.querySelector('#again').addEventListener('click', () => { S = fresh(); draw(box); });
+    box.querySelector('#leave').addEventListener('click', () => { S = fresh(); location.hash = '#/settings'; });
     return;
   }
   box.innerHTML = `<div class="card pad" style="margin-top:14px"><h2 style="font-size:20px;margin:0">Your personal settings</h2>
-${(r.plain || []).map((p) => `<p style="font-size:15px;line-height:1.45;color:var(--body);margin:10px 0 0">${esc(p)}</p>`).join('')}</div>
+${(r.plain || []).map((p) => `<p style="font-size:15px;line-height:1.45;color:var(--body);margin:10px 0 0">${esc(p)}</p>`).join('')}
+${(r.notes || []).map((p) => `<p style="font-size:14px;line-height:1.45;color:var(--muted);margin:10px 0 0">${esc(p)}</p>`).join('')}</div>
 <button class="btn primary block" id="save" style="margin-top:14px" ${r.demo ? 'disabled' : ''}>Save to pen and app</button>
-<button class="btn block" id="again" style="margin-top:10px">Start over</button>`;
+<button class="btn block" id="again" style="margin-top:10px">Do it again</button>`;
   box.querySelector('#again').addEventListener('click', () => { S = fresh(); draw(box); });
   box.querySelector('#save').addEventListener('click', async (e) => {
     e.target.disabled = true;
