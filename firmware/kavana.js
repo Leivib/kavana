@@ -170,11 +170,13 @@ function capRoll(tSec) {
   var w = Math.floor(tSec / 60);
   if (w <= REC.capW) return; /* a late-reported event from the last minute counts in this one */
   flushSpikes();
-  if (REC.capOver > 0) {
+  /* byte A: line sweeps / buttons that did not fit (a real loss); byte B: weaker jolts
+     dropped by design (only the strongest 20 a minute are kept) */
+  if (REC.capOver > 0 || REC.spkOver > 0) {
     var ct = Math.round((REC.capW * 60 + 59) * 100) & 0xffff;
-    recWrite([0x16, ct & 255, ct >> 8, REC.capOver > 254 ? 254 : REC.capOver, 0]);
+    recWrite([0x16, ct & 255, ct >> 8, REC.capOver > 254 ? 254 : REC.capOver, REC.spkOver > 254 ? 254 : REC.spkOver]);
   }
-  REC.capW = w; REC.capN = { spike: 0, sweep: 0, btn: 0 }; REC.capOver = 0;
+  REC.capW = w; REC.capN = { spike: 0, sweep: 0, btn: 0 }; REC.capOver = 0; REC.spkOver = 0;
 }
 function onEvent(ev) {
   if (!REC) return;
@@ -188,7 +190,7 @@ function onEvent(ev) {
     var lo = 0;
     for (var i = 1; i < REC.spk.length; i++) if (REC.spk[i].a < REC.spk[lo].a) lo = i;
     if (ev.a > REC.spk[lo].a) REC.spk[lo] = { cs: cs, a: ev.a, b: ev.b };
-    REC.capOver++;
+    REC.spkOver++;
     return;
   }
   REC.capN[g]++;
@@ -207,7 +209,7 @@ function startRec(why, firstMove) {
   var now = getTime();
   REC = { sid: BOOT.sid.toString(36), t0: now, first: firstMove || now, last: now,
     why: why, buf: [], n: -1, off: 0, still: 0, full: 0, secs: 0, bufSecs: 0,
-    sum: CFG.sum || 5, g: { n: 0 }, capW: 0, capN: { spike: 0, sweep: 0, btn: 0 }, capOver: 0, spk: [] };
+    sum: CFG.sum || 5, g: { n: 0 }, capW: 0, capN: { spike: 0, sweep: 0, btn: 0 }, capOver: 0, spkOver: 0, spk: [] };
   /* back-dated start: the pen was already moving for ~20 s */
   try {
     S.writeJSON("kvm" + REC.sid, { sid: REC.sid, boot: BOOT.n, t0: REC.t0, first: REC.first,

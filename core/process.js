@@ -111,7 +111,10 @@ function buildSession(g, params, settings) {
     penKeys: g.parts.map((p) => p.key),
     suspect,
     // the pen skipped some data (per-minute limit, or low on space): say so in the app
-    storageLimited: g.parts.some((p) => p.meta.low || p.meta.full) || (det.raw.capped || 0) > 0,
+    // capped = line sweeps or button presses that did not fit (a real loss). Pen 1.0.0 also counted
+    // weak jolts there, which is normal, so its count does not mean anything was lost.
+    storageLimited: g.parts.some((p) => p.meta.low || p.meta.full) ||
+      ((det.raw.capped || 0) > 0 && g.parts.some((p) => p.meta.fw && p.meta.fw !== '1.0.0')),
     // what the mark placement used (minus tefillah/startPoint/timeline/markSec), so a
     // changed tefillah or new timeline can re-place marks without re-decoding
     posInput: { baseMs: base + W * 1000, duration: posInput.duration, lineReturns: posInput.lineReturns, stills: posInput.stills, drifts: posInput.drifts, dateMs: posInput.dateMs, tz: posInput.tz },

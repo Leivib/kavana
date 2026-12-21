@@ -293,15 +293,15 @@ test('in a busy minute the pen keeps the strongest jolts, so a double tap late i
   puck.press(1.2);
   // 50 s of jittery carrying (many jolts) first, then a firm double tap, then pointing
   const { samples } = simulate([{ type: 'walk', sec: 50 }, { type: 'tap2' }, { type: 'lines', n: 10, secPerLine: 3 }],
-    { t0: puck.now + 0.1, tapG: 3 });
+    { t0: puck.now + 0.1 });
   play(puck, samples);
   puck.press(1.2);
   const hello = JSON.parse(puck.cmd('KV.hello(0)')[0].slice(2));
   const { meta, chunks } = download(puck, hello.s[hello.s.length - 1]);
   const dec = decodeChunks(chunks, { sum: meta.sum });
   const spikes = dec.events.filter((e) => e.kind === 1);
-  const capped = dec.events.filter((e) => e.kind === 6).reduce((n, e) => n + e.a, 0);
-  assert.ok(capped > 0, 'the minute was busy enough to need the limit');
+  const weakDropped = dec.events.filter((e) => e.kind === 6).reduce((n, e) => n + (e.b || 0), 0);
+  assert.ok(weakDropped > 0, 'the minute was busy enough that weaker jolts were dropped');
   const top2 = spikes.map((e) => e.mag).sort((a, b) => b - a).slice(0, 2);
   const tapT = spikes.filter((e) => e.t > 49).length;
   assert.ok(tapT >= 2, 'both taps were kept: ' + JSON.stringify(spikes.map((e) => [Math.round(e.t), e.mag])) + ' top ' + top2);

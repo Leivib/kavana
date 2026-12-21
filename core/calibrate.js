@@ -110,7 +110,9 @@ export function calibrate(samples, phases, { expectLines = 10, expectMarks = 2 }
   if (stillJerk != null) feat.stillJerk = stillJerk;
   // only make the pen more sensitive when taps were clearly sharper than pointing; otherwise
   // pointing jolts would fill the pen's per-minute room for possible taps and push real ones out
-  if (tap && clearTaps) feat.spikeGate = Math.round(Math.max(Math.min(tap.minMag * 0.5, 1200), readingPeak, 600));
+  // never above the default 1200: the pen keeps the strongest jolts each minute, so a higher
+  // trigger gains nothing and would throw soft taps away for good
+  if (tap && clearTaps) feat.spikeGate = Math.round(Math.min(1200, Math.max(Math.min(tap.minMag * 0.5, 1200), readingPeak, 600)));
   if (line) feat.sweepGate = Math.round(line.minPeak * 0.5);
   const pen = { feat, auto: { posture: g.map((x) => Math.round(1000 * x / gn) / 1000), idleMove: Math.max(30, stillJerk || 120) } };
   const plain = [];
