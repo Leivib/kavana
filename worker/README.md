@@ -44,7 +44,7 @@ Both start with steps 1 and 2.
 9. **Pick your workers.dev address (once).** In the left menu tap **Workers & Pages**. If
    Cloudflare asks you to choose a **workers.dev subdomain**, type a short name (for example
    your initials plus "kavana") and tap **Set up**. Your server will live at
-   `https://kavana-api.<that-name>.workers.dev`. Without this, the first deploy fails.
+   `https://kavana-server.<that-name>.workers.dev`. Without this, the first deploy fails.
 10. Find your **Account ID**: go to **https://dash.cloudflare.com**, tap **Workers & Pages** in the
    left menu. On the right side it says **Account ID** with a copy button. Copy it. This is your
    `CLOUDFLARE_ACCOUNT_ID`.
@@ -84,7 +84,7 @@ without it is turned away. You'll type the same key into the app's **Settings** 
 4. To deploy right away: tap **Actions** (top of the repo) → **Test and deploy** → **Run workflow**
    → **Run workflow**. After that it runs by itself on every change to `main`.
 5. When it finishes with a green tick, your server is at
-   `https://kavana-api.<your-subdomain>.workers.dev` and the app at `https://kavana.pages.dev`
+   `https://kavana-server.<your-subdomain>.workers.dev` and the app at `https://kavana.pages.dev`
    (Cloudflare shows the exact addresses under **Workers & Pages**).
 
 If the token secrets are missing, the workflow still runs the tests and simply skips the
@@ -117,7 +117,7 @@ export CLOUDFLARE_ACCOUNT_ID="paste-the-account-id"
 ### Step 4B. Make the database
 
 ```
-npx wrangler d1 create kavana
+npx wrangler d1 create kavana-v2
 ```
 It prints a block with `database_id = "…"`. Open `worker/wrangler.toml` and replace
 `REPLACE_WITH_D1_ID` with that id. Save.
@@ -125,7 +125,7 @@ It prints a block with `database_id = "…"`. Open `worker/wrangler.toml` and re
 ### Step 5B. Create the tables
 
 ```
-npx wrangler d1 execute kavana --remote --file=schema.sql
+npx wrangler d1 execute kavana-v2 --remote --file=schema.sql
 ```
 (Safe to run again any time; it never deletes anything.)
 
@@ -141,11 +141,11 @@ It asks for the value: paste your long key (see step 4A) and press Enter.
 ```
 npx wrangler deploy
 ```
-It prints your server address, like `https://kavana-api.<your-subdomain>.workers.dev`.
+It prints your server address, like `https://kavana-server.<your-subdomain>.workers.dev`.
 
 ### Check it works
 
-Open `https://kavana-api.<your-subdomain>.workers.dev/api/health` in a browser. You should see
+Open `https://kavana-server.<your-subdomain>.workers.dev/api/health` in a browser. You should see
 `"ok":true` and `"keySet":true`. Then in the Kavana app open **Settings**, paste the server
 address and your key.
 

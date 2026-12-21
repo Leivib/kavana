@@ -19,6 +19,7 @@ Last updated: 2026-12-20.
 | Pen clock sent at sync; times fixed if the clock reset | Built, tested (3 cases) |
 | Merge sessions < 10 min apart (e.g. a long Shemoneh Esrei), drop < 2 min | Built, tested |
 | Flag recordings that look like the pen being carried, not davening | Built, tested |
+| Field report 2026-12-21 lessons: per-minute caps on stored events, "essentials only" when space is low, a stop that always finishes (red light) even with storage full, 45-minute heavy-jitter desk test, 9-minute chazaras pause joined into one davening | Built, tested (2026-12-21) |
 | **Done when:** 7 real davenings in a row with right start/end times | **Needs pen** – see TESTING.md step 8 |
 
 ## 2. Measure first, then tune — Built, Waiting on your labeled sessions

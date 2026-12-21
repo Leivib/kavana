@@ -26,7 +26,12 @@ export function makePuck({ flash = null, capacity = 40000 } = {}) {
   const Storage = {
     read(name) { const f = files.get(name); return f ? toStr(f) : undefined; },
     readJSON(name) { const f = files.get(name); if (!f) return undefined; try { return JSON.parse(toStr(f)); } catch { return undefined; } },
-    writeJSON(name, obj) { files.set(name, toBytes(JSON.stringify(obj))); return true; },
+    writeJSON(name, obj) {
+      const b = toBytes(JSON.stringify(obj));
+      const old = files.get(name);
+      if (used() - (old ? old.length + 32 + name.length : 0) + b.length + 32 + name.length > capacity) throw new Error('Storage full');
+      files.set(name, b); return true;
+    },
     write(name, data, offset, size) {
       const b = toBytes(data);
       if (size !== undefined) {

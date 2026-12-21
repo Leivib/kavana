@@ -1,13 +1,14 @@
 # Kavana backend (Cloudflare Worker + D1). See README.md for the click-by-click setup.
-name = "kavana-api"
+name = "kavana-server"
+# NOTE: not "kavana-api": that name is the OLD app's server on the same account (do not overwrite it).
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
-# The database. Replace the id below with the one Cloudflare shows you after
-# `npx wrangler d1 create kavana` (README.md step 3).
+# The database "kavana-v2" (not "kavana": the old app may use that name).
+# The GitHub deploy creates it if needed and fills in the id below by itself.
 [[d1_databases]]
 binding = "DB"
-database_name = "kavana"
+database_name = "kavana-v2"
 database_id = "REPLACE_WITH_D1_ID"
 
 # The personal key (KAVANA_KEY) is NOT stored here. It is a secret:

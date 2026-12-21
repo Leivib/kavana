@@ -61,25 +61,31 @@ jobs:
       - name: Build (generates core/features.mjs)
         run: npm ci && node tools/build.mjs
 
-      - name: Fill in the database id
+      - name: Find or create the database, and fill in its id
         id: db
         working-directory: worker
         run: |
-          if grep -q REPLACE_WITH_D1_ID wrangler.toml; then
-            if [ -z "$D1_DATABASE_ID" ]; then
-              echo "ok=false" >> "$GITHUB_OUTPUT"
-              echo "::notice::Not deploying the backend: wrangler.toml still has REPLACE_WITH_D1_ID and there is no D1_DATABASE_ID secret. See worker/README.md."
-              exit 0
+          ID="$D1_DATABASE_ID"
+          if [ -z "$ID" ]; then
+            npx --yes $WRANGLER d1 list --json > d1.json
+            ID=$(node -e "const l=JSON.parse(require('fs').readFileSync('d1.json','utf8'));const d=l.find(x=>x.name==='kavana-v2');if(d)console.log(d.uuid)")
+            if [ -z "$ID" ]; then
+              npx --yes $WRANGLER d1 create kavana-v2 > created.txt
+              cat created.txt
+              npx --yes $WRANGLER d1 list --json > d1.json
+              ID=$(node -e "const l=JSON.parse(require('fs').readFileSync('d1.json','utf8'));const d=l.find(x=>x.name==='kavana-v2');if(d)console.log(d.uuid)")
             fi
-            sed -i "s/REPLACE_WITH_D1_ID/$D1_DATABASE_ID/" wrangler.toml
           fi
+          if [ -z "$ID" ]; then echo "::error::Could not find or create the kavana-v2 database"; exit 1; fi
+          sed -i "s/REPLACE_WITH_D1_ID/$ID/" wrangler.toml
+          echo "Database id: $ID"
           echo "ok=true" >> "$GITHUB_OUTPUT"
 
       - name: Create the database tables (safe to repeat)
         if: steps.db.outputs.ok == 'true'
         working-directory: worker
         # schema.sql only uses CREATE ... IF NOT EXISTS: it never changes or deletes data.
-        run: npx --yes $WRANGLER d1 execute kavana --remote --file=schema.sql
+        run: npx --yes $WRANGLER d1 execute kavana-v2 --remote --file=schema.sql
 
       - name: Deploy the backend (Worker)
         if: steps.db.outputs.ok == 'true'

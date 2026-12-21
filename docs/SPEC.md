@@ -65,6 +65,7 @@ Files in Espruino `require("Storage")`:
 | `0x80`–`0xF7` | `80|F E P` | summary of `sum` seconds (1 in data-logging mode, 5 normally). `F` bits: 0 still, 1 spike candidate, 2 button tap, 3-4 sweep direction (1 plus, 2 minus), 5-6 axis (0-2 automatic, 3 calibrated). `E` motion energy, `P` peak jolt, both log-scaled (`KVenc`) |
 | `0x02` | `02 N N` | `N` (uint16 LE) still seconds in a row |
 | `0x11`–`0x15` | `1K T T A B` | candidate event, kind `K` (1 spike, 2 sweep +, 3 button long, 4 button tap, 5 sweep -); `T` centiseconds since start, mod 65536 (unwrapped by the decoder using the running second count); `A`,`B` features (spike: size, stillness before; sweep: speed, movement along the line before) |
+| `0x16` | `16 T T A 0` | the pen skipped `A` more candidate events that minute (per-minute caps: 20 spikes, 40 sweeps, 10 button taps; and none at all once free space is under 6 KB, when it keeps only the per-second essentials) |
 | `0x04` | `04 S S S S` | at the start of every chunk: seconds of data before this chunk (uint32 LE) |
 | `0x05` | `05 L ...` | JSON note of length `L` |
 

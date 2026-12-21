@@ -200,3 +200,53 @@ test('KV.tidy only restarts the pen when nothing is recording', () => {
   puck.advance(1);
   assert.equal(puck.reloaded, 1);
 });
+
+// Field report 2026-12-21: the old pen code filled its storage in 4 minutes with false
+// events, then its stop crashed (no red light, no session end).
+test('45 minutes of heavy, jittery pointing: the session survives and the stop works', () => {
+  const puck = makePuck({ capacity: 40000 }).boot();
+  puck.cmd('KV.cfg({sum:1})'); // data-logging mode = the most storage-hungry setting
+  puck.press(1.2);
+  const script = [];
+  for (let i = 0; i < 47; i++) { script.push({ type: 'lines', n: 10, secPerLine: 3 }); script.push({ type: 'walk', sec: 25 }); }
+  const { samples } = simulate(script, { t0: puck.now + 0.1, tremor: 4, seed: 21 });
+  play(puck, samples);
+  const minutes = (samples.at(-1)[0] - samples[0][0]) / 60;
+  assert.ok(minutes >= 45, 'about 45 minutes simulated: ' + minutes.toFixed(1));
+  assert.equal(puck.rate, 26, 'still recording at the end');
+  puck.leds.length = 0;
+  puck.press(1.2);
+  assert.equal(puck.rate, 1.6, 'stop worked');
+  assert.ok(puck.leds.some((l) => l[1] === 'red' && l[2] === 1), 'red stop light');
+  const hello = JSON.parse(puck.cmd('KV.hello(0)')[0].slice(2));
+  const { meta, chunks } = download(puck, hello.s[0]);
+  assert.ok(meta.t1, 'session end written');
+  const dec = decodeChunks(chunks, { sum: meta.sum });
+  const r = detect(dec);
+  assert.ok(dec.durationSec >= minutes * 60 - 5, 'kept the whole 45 minutes (' + dec.durationSec + ' s)' + (meta.full ? ' — but storage filled' : ''));
+  assert.equal(meta.full, 0, 'storage did not fill');
+  // the per-minute caps held: never more than 20 spikes and 40 sweeps stored in any minute
+  const perMin = {};
+  for (const e of dec.events) { const k = Math.floor(e.t / 60) + ':' + (e.kind === 1 ? 's' : e.kind === 2 || e.kind === 5 ? 'w' : 'o'); perMin[k] = (perMin[k] || 0) + 1; }
+  for (const [k, n] of Object.entries(perMin)) assert.ok(n <= (k.endsWith('s') ? 22 : k.endsWith('w') ? 42 : 99), k + ' ' + n); // +2: an event that starts just before a minute boundary counts in the next minute
+  assert.ok(hello.free > 8000, 'room left: ' + hello.free + ' bytes; ' + r.raw.capped + ' candidates skipped by the caps');
+});
+
+test('a completely full pen still stops cleanly with the red light', () => {
+  const puck = makePuck({ capacity: 15000 }).boot(); // tiny storage
+  puck.cmd('KV.cfg({sum:1})');
+  puck.press(1.2);
+  const script = [];
+  for (let i = 0; i < 30; i++) { script.push({ type: 'lines', n: 10, secPerLine: 3 }); script.push({ type: 'walk', sec: 20 }); }
+  const { samples } = simulate(script, { t0: puck.now + 0.1, tremor: 4, seed: 5 });
+  play(puck, samples);
+  // fill whatever is left, so even the session-end write fails
+  for (let i = 0; puck.ctx.require('Storage').getFree() > 40; i++) puck.files.set('junk' + i, new Uint8Array(Math.max(1, Math.min(500, puck.ctx.require('Storage').getFree() - 40))));
+  puck.leds.length = 0;
+  assert.doesNotThrow(() => puck.press(1.2));
+  assert.equal(puck.rate, 1.6, 'stopped');
+  assert.ok(puck.leds.some((l) => l[1] === 'red' && l[2] === 1), 'red stop light even with storage full');
+  const h = JSON.parse(puck.cmd('KV.hello(0)')[0].slice(2));
+  assert.equal(h.rec, false);
+  assert.equal(h.s.length, 1, 'the recording is still there to sync');
+});

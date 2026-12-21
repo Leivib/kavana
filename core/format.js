@@ -2,7 +2,8 @@
 import { KVdec, KVenc } from './features.mjs';
 
 export const TAG = { STILLRUN: 2, TIME: 4, NOTE: 5, EVENT_BASE: 0x10, SUMMARY_BASE: 0x80 };
-export const KIND = { SPIKE: 1, SWEEP_POS: 2, BTN_LONG: 3, BTN_TAP: 4, SWEEP_NEG: 5 };
+export const KIND = { SPIKE: 1, SWEEP_POS: 2, BTN_LONG: 3, BTN_TAP: 4, SWEEP_NEG: 5, CAPPED: 6 };
+// CAPPED: the pen hit its per-minute limit; a = how many more candidates it skipped that minute
 
 /**
  * Pen records (docs/SPEC.md section 3):

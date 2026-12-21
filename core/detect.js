@@ -160,6 +160,8 @@ export function detect(decoded, params) {
       linesRejected: L.rejectedTotal,
       linesRejectedWhy: L.rejected,
       returnSign: L.sign,
+      // candidates the pen skipped because of its per-minute limit (a sign of jitter or a loose gate)
+      capped: decoded.events.filter((e) => e.kind === KIND.CAPPED).reduce((n, e) => n + e.a, 0),
     },
   };
 }

@@ -1265,7 +1265,7 @@ export async function handle(request, env, core) {
   try {
     if (path === '/' || path === '/api' || path === '/api/health') {
       if (method !== 'GET') throw new HttpError(405, 'Only GET works here.');
-      return json(request, { ok: true, name: 'kavana-api', keySet: Boolean(env.KAVANA_KEY), dbBound: Boolean(env.DB) });
+      return json(request, { ok: true, name: 'kavana-server', keySet: Boolean(env.KAVANA_KEY), dbBound: Boolean(env.DB) });
     }
     if (!path.startsWith('/api/')) throw new HttpError(404, `There is nothing at ${path}.`);
     if (!env.DB) throw new HttpError(500, 'The server has no database connected. Check the [[d1_databases]] part of wrangler.toml.');

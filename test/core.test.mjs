@@ -175,3 +175,21 @@ test('a pen carried around for 4 minutes is flagged, not silently counted', () =
   assert.equal(out.sessions.length, 1);
   assert.ok(out.sessions[0].suspect, JSON.stringify(out.sessions[0].raw));
 });
+
+test('chazaras hashatz: a 9-minute still pause (pen auto-stops at 5) is joined back into one davening', () => {
+  const sync = { hello: { boot: 1, now: 20000 }, phoneNowMs: Date.UTC(2026, 11, 22, 14, 0) };
+  const mk = (n, seed) => { const { samples } = simulate([{ type: 'lines', n, secPerLine: 3 }], { seed }); const { seconds, events } = runFeatures(samples); return { bytes: encodeSession(seconds, events, { sum: 5 }), sec: samples.length / 26 }; };
+  const a = mk(200, 1), b = mk(60, 2);
+  const gap = 9 * 60; // from last movement before chazaras to the first pointing after
+  // the pen stays on 5 more minutes after the last movement (auto-stop), then restarts later
+  const metaA = { sid: '1', boot: 1, t0: 5000, why: 'auto', first: 4980, sum: 5, gyro: 1 };
+  const t0B = 5000 + Math.round(a.sec) + gap;
+  const metaB = { sid: '2', boot: 1, t0: t0B, why: 'auto', first: t0B - 20, sum: 5, gyro: 1 };
+  const items = [{ meta: metaA, chunksB64: [bytesToB64(a.bytes)], ...sync }, { meta: metaB, chunksB64: [bytesToB64(b.bytes)], ...sync }];
+  const out = processPenItems(items, { tz: 'America/New_York' });
+  assert.equal(out.sessions.length, 1, 'one davening');
+  // and a real gap (e.g. 15 minutes away) stays two separate recordings
+  const metaC = { ...metaB, sid: '3', t0: 5000 + Math.round(a.sec) + 15 * 60, first: 5000 + Math.round(a.sec) + 15 * 60 - 20 };
+  const out2 = processPenItems([items[0], { ...items[1], meta: metaC }], { tz: 'America/New_York' });
+  assert.equal(out2.sessions.length, 2);
+});

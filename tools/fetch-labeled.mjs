@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Download your labeled sessions (raw pen data + your labels) for tools/tune.mjs.
 //
-//   KAVANA_API=https://kavana-api.<you>.workers.dev/api KAVANA_KEY=... node tools/fetch-labeled.mjs
+//   KAVANA_API=https://kavana-server.<you>.workers.dev/api KAVANA_KEY=... node tools/fetch-labeled.mjs
 //
 // Saves one file per session in data/private/labeled/ (this folder is never committed).
 import { mkdirSync, writeFileSync } from 'node:fs';

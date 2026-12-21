@@ -25,13 +25,14 @@ var CFG = {
   for (var k in c) CFG[k] = c[k];
 })();
 var BOOT = S.readJSON("kvboot", 1) || { n: 0, sid: 0 };
+/* note: every Storage write below is wrapped in try, so a full pen can never crash the code */
 BOOT.n++;
 /* if kvboot was ever lost, never reuse the id of a recording still on the pen */
 S.list(/^kvm/).forEach(function (f) {
   var v = parseInt(f.substr(3), 36);
   if (v > BOOT.sid) BOOT.sid = v;
 });
-S.writeJSON("kvboot", BOOT);
+try { S.writeJSON("kvboot", BOOT); } catch (e) { }
 
 var REC = null;      /* current recording */
 var FEAT = null;     /* KVFeatures while recording */
@@ -74,6 +75,7 @@ function recWrite(bytes, secs) {
 
 function flush() {
   if (!REC || !REC.buf.length || REC.full) return;
+  if (!REC.low && S.getFree() < LOW_FREE) REC.low = 1;
   var data = REC.buf;
   var startSec = REC.secs - REC.bufSecs; /* seconds before this data begins */
   REC.buf = [];
@@ -88,10 +90,12 @@ function flush() {
     REC.n++;
     var head = [4, startSec & 255, (startSec >> 8) & 255, (startSec >> 16) & 255, (startSec >> 24) & 255];
     data = head.concat(data);
-    S.write("kvd" + REC.sid + "_" + REC.n, E.toString(data), 0, CHUNK);
+    try { S.write("kvd" + REC.sid + "_" + REC.n, E.toString(data), 0, CHUNK); }
+    catch (e) { REC.full = 1; return; }
     REC.off = data.length;
   } else {
-    S.write("kvd" + REC.sid + "_" + REC.n, E.toString(data), REC.off);
+    try { S.write("kvd" + REC.sid + "_" + REC.n, E.toString(data), REC.off); }
+    catch (e) { REC.full = 1; return; }
     REC.off += data.length;
   }
 }
@@ -141,8 +145,28 @@ function onSecond(r) {
 }
 
 /* events: 0x10|kind, centiseconds since start (mod 65536, 2 bytes), a, b */
+/* Hard caps per minute (lesson from the old app, whose false events filled the
+   pen in minutes): at most CAPS[kind group] candidate events are stored per minute;
+   the rest are only counted, and the count is stored once as a kind-6 event. */
+/* a double tap is 2 spikes; a real line return is at most one per 1.5 s (40 a minute) */
+var CAPS = { spike: 20, sweep: 40, btn: 10 };
+var LOW_FREE = 6000; /* below this, keep only the essentials (no candidate events) */
+function capGroup(kind) { return kind === 1 ? "spike" : (kind === 2 || kind === 5) ? "sweep" : "btn"; }
+function capRoll(tSec) {
+  var w = Math.floor(tSec / 60);
+  if (w <= REC.capW) return; /* a late-reported event from the last minute counts in this one */
+  if (REC.capOver > 0) {
+    var ct = Math.round((REC.capW * 60 + 59) * 100) & 0xffff;
+    recWrite([0x16, ct & 255, ct >> 8, REC.capOver > 254 ? 254 : REC.capOver, 0]);
+  }
+  REC.capW = w; REC.capN = { spike: 0, sweep: 0, btn: 0 }; REC.capOver = 0;
+}
 function onEvent(ev) {
   if (!REC) return;
+  capRoll(ev.t);
+  var g = capGroup(ev.kind);
+  if (REC.capN[g] >= CAPS[g] || REC.low) { REC.capOver++; return; }
+  REC.capN[g]++;
   writeStillRun();
   var cs = Math.round(ev.t * 100) & 0xffff;
   recWrite([0x10 | ev.kind, cs & 255, cs >> 8, ev.a, ev.b]);
@@ -152,15 +176,17 @@ function onEvent(ev) {
 function startRec(why, firstMove) {
   if (REC) return;
   BOOT.sid++;
-  S.writeJSON("kvboot", BOOT);
+  try { S.writeJSON("kvboot", BOOT); } catch (e) { }
   var now = getTime();
   REC = { sid: BOOT.sid.toString(36), t0: now, first: firstMove || now, last: now,
     why: why, buf: [], n: -1, off: 0, still: 0, full: 0, secs: 0, bufSecs: 0,
-    sum: CFG.sum || 5, g: { n: 0 } };
+    sum: CFG.sum || 5, g: { n: 0 }, capW: 0, capN: { spike: 0, sweep: 0, btn: 0 }, capOver: 0 };
   /* back-dated start: the pen was already moving for ~20 s */
-  S.writeJSON("kvm" + REC.sid, { sid: REC.sid, boot: BOOT.n, t0: REC.t0, first: REC.first,
-    t1: null, last: null, why: why, fw: KV_FW, sum: REC.sum, gyro: CFG.gyro ? 1 : 0,
-    cfg: featOpts() });
+  try {
+    S.writeJSON("kvm" + REC.sid, { sid: REC.sid, boot: BOOT.n, t0: REC.t0, first: REC.first,
+      t1: null, last: null, why: why, fw: KV_FW, sum: REC.sum, gyro: CFG.gyro ? 1 : 0,
+      cfg: featOpts() });
+  } catch (e) { REC.full = 1; }
   FEAT = KVFeatures(featOpts());
   FEAT.onSecond = onSecond;
   FEAT.onEvent = onEvent;
@@ -171,31 +197,38 @@ function startRec(why, firstMove) {
   adv();
 }
 
+/* Whatever goes wrong while saving, stopping ALWAYS finishes: recording ends,
+   the pen goes back to low power and the red signal shows. */
 function stopRec(why, lastMove) {
   if (!REC) return;
   var f = FEAT;
   FEAT = null;
-  REC.stopping = 0;
-  f.onEvent = onEvent;
-  f.finish();
-  REC.stopping = 1;
-  /* a part-filled summary period */
-  if (REC.g.n) {
-    var G = REC.g;
-    G.f = (G.f & ~1) | G.still;
-    if (G.still && !(G.f & 6)) REC.still += G.n;
-    else { writeStillRun(); recWrite([summaryByte(G.f), KVenc(G.e / G.n), G.pk], G.n); }
-    G.n = 0;
-  }
-  writeStillRun();
-  flush();
-  var m = S.readJSON("kvm" + REC.sid, 1) || {};
-  m.t1 = getTime();
-  m.last = lastMove || REC.last;
-  m.stopWhy = why;
-  m.n = REC.n + 1;
-  m.full = REC.full;
-  S.writeJSON("kvm" + REC.sid, m);
+  try {
+    REC.stopping = 0;
+    if (f) { f.onEvent = onEvent; f.finish(); }
+    REC.stopping = 1;
+    /* a part-filled summary period */
+    if (REC.g.n) {
+      var G = REC.g;
+      G.f = (G.f & ~1) | G.still;
+      if (G.still && !(G.f & 6)) REC.still += G.n;
+      else { writeStillRun(); recWrite([summaryByte(G.f), KVenc(G.e / G.n), G.pk], G.n); }
+      G.n = 0;
+    }
+    capRoll(1e9);
+    writeStillRun();
+    flush();
+  } catch (e) { }
+  try {
+    var m = S.readJSON("kvm" + REC.sid, 1) || { sid: REC.sid, boot: BOOT.n, t0: REC.t0, first: REC.first, sum: REC.sum };
+    m.t1 = getTime();
+    m.last = lastMove || REC.last;
+    m.stopWhy = why;
+    m.n = REC.n + 1;
+    m.full = REC.full;
+    m.low = REC.low ? 1 : 0;
+    S.writeJSON("kvm" + REC.sid, m);
+  } catch (e) { }
   REC = null;
   AUTO.reset();
   Puck.accelOn(1.6);
@@ -319,7 +352,7 @@ var KV = {
   },
   cfg: function (c) {
     for (var k in c) CFG[k] = c[k];
-    S.writeJSON("kvcfg", CFG);
+    try { S.writeJSON("kvcfg", CFG); } catch (e) { }
     AUTO = KVAuto(CFG.auto);
     if (REC) AUTO.started(REC.last);
     Bluetooth.println("@C" + JSON.stringify(CFG));
@@ -355,7 +388,7 @@ sessionIds().forEach(function (sid) {
     while (S.read("kvd" + sid + "_" + n) !== undefined) n++;
     m.n = n;
     m.stopWhy = "power";
-    S.writeJSON("kvm" + sid, m);
+    try { S.writeJSON("kvm" + sid, m); } catch (e) { }
   }
 });
 var rawTimer = 0;
