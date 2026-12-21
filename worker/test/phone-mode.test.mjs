@@ -48,6 +48,28 @@ test('inbox: recordings the server received come back as phone items, in order, 
   assert.equal(all.items.length, 2);
   assert.deepEqual(all.items[0].chunksB64, ['AAA=']);
   assert.equal(all.items[1].meta.sid, '2');
-  assert.equal(all.last, 2000);
+  assert.ok(all.last > 0);
   assert.equal((await call('GET', '/api/inbox?since=' + all.last)).body.items.length, 0);
+});
+
+test('server backup: a phone with fewer davenings cannot replace a bigger backup by accident', async () => {
+  const call = caller({ DB: new FakeD1(), KAVANA_KEY: 'k' }, 'k');
+  await call('PUT', '/api/backup', { ms: 1, sha: 'a', counts: { sessions: 12 }, parts: ['X'] });
+  const r = await call('PUT', '/api/backup', { ms: 2, sha: 'b', counts: { sessions: 0 }, parts: ['Y'] });
+  assert.equal(r.status, 409);
+  assert.match(r.body.error, /12 davenings/);
+  assert.deepEqual((await call('GET', '/api/backup')).body.backup.parts, ['X'], 'old backup kept');
+  assert.equal((await call('PUT', '/api/backup', { ms: 3, sha: 'c', counts: { sessions: 0 }, parts: ['Z'], force: true })).status, 200);
+});
+
+test('inbox: recordings uploaded together (same time) are never skipped across pages', async () => {
+  const env = { DB: new FakeD1(), KAVANA_KEY: 'k' };
+  const call = caller(env, 'k');
+  for (let i = 1; i <= 120; i++) {
+    await env.DB.prepare(`INSERT INTO raw_logs (pen_boot, pen_sid, pen_t0, meta_json, hello_json, phone_now_ms, time_unknown, bytes_b64, chunks_json, received_ms)
+      VALUES (1, ?, ?, ?, '{}', 5, 0, 'AAA=', '["AAA="]', 7777)`).bind(String(i), i, JSON.stringify({ sid: String(i) })).run();
+  }
+  let since = 0, got = 0;
+  for (;;) { const r = (await call('GET', '/api/inbox?since=' + since)).body; got += r.items.length; since = r.last; if (!r.next) break; }
+  assert.equal(got, 120);
 });

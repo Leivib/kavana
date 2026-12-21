@@ -39,4 +39,9 @@ One user: Leivi, davening with the pen in shul, syncing at home. What can break:
   needs the Bearer key. Never commit keys, signing keys (use the ANDROID_DEBUG_KEYSTORE_B64
   secret), Cloudflare IDs (wrangler.toml keeps REPLACE_WITH_D1_ID), or anything from
   data/private (keys, field reports, real sessions).
+- **Phone storage** is now the main copy: Chrome can clear it (we ask for persistent storage),
+  two open tabs must not overwrite each other (version check + Web Lock in
+  web/local/backend.js), Import replaces data (keeps `db-before-import` and re-adds the phone's
+  own raw recordings), and the server keeps ONE backup (it refuses a smaller one without `force`).
+  Remind him to Export backups.
 - Deploys (Cloudflare, GitHub Releases) are confirmed with Leivi first.

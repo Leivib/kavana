@@ -1264,6 +1264,13 @@ async function putBackup(request, env) {
   const b = await readJson(request);
   if (!Array.isArray(b.parts) || !b.parts.length || b.parts.some((p) => typeof p !== 'string')) throw new HttpError(400, 'A backup needs its parts.');
   if (b.parts.length > 400) throw new HttpError(400, 'That backup is too big for this server.');
+  // Never let a phone with fewer davenings (e.g. a cleared phone) replace a bigger backup by accident.
+  if (!b.force) {
+    const info = await db.prepare('SELECT counts_json FROM backup_info WHERE k = 1').first();
+    const had = parseJson(info?.counts_json)?.sessions ?? 0;
+    const now = b.counts?.sessions ?? 0;
+    if (now < had) throw new HttpError(409, `Your server's backup has ${had} davenings but this phone has ${now}. To keep them, restore from the server instead.`);
+  }
   const stmts = [db.prepare('DELETE FROM backups')];
   b.parts.forEach((p, i) => stmts.push(db.prepare('INSERT INTO backups (part, data) VALUES (?, ?)').bind(i, p)));
   stmts.push(db.prepare('INSERT INTO backup_info (k, ms, parts, bytes, sha, counts_json) VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(k) DO UPDATE SET ms = excluded.ms, parts = excluded.parts, bytes = excluded.bytes, sha = excluded.sha, counts_json = excluded.counts_json')
@@ -1279,19 +1286,21 @@ async function getBackup(request, env) {
   return json(request, { ok: true, backup: { ms: info.ms, sha: info.sha, bytes: info.bytes, counts: parseJson(info.counts_json), parts: rows.map((r) => r.data) } });
 }
 
-// GET /api/inbox?since=<ms>: raw pen recordings the server received (e.g. from the Android
-// background sync) after <ms>, as the same items the phone would upload, so the phone can add
+// GET /api/inbox?since=<row id>: raw pen recordings the server received (e.g. from the Android
+// background sync) after that row, as the same items the phone would upload, so the phone can add
 // them to its own on-phone data. At most 50 per call; "next" says where to continue.
 async function getInbox(request, env, url) {
+  // paged by row id (ids only grow), so recordings uploaded together are never skipped
   const since = Number(url.searchParams.get('since')) || 0;
-  const rows = (await env.DB.prepare('SELECT * FROM raw_logs WHERE received_ms > ? ORDER BY received_ms, id LIMIT 50').bind(since).all()).results;
+  const rows = (await env.DB.prepare('SELECT * FROM raw_logs WHERE id > ? ORDER BY id LIMIT 50').bind(since).all()).results;
   const items = rows.map((r) => ({
     meta: parseJson(r.meta_json),
     chunksB64: parseJson(r.chunks_json) || (r.bytes_b64 ? [r.bytes_b64] : []),
     hello: parseJson(r.hello_json),
     phoneNowMs: r.phone_now_ms,
   }));
-  return json(request, { ok: true, items, next: rows.length === 50 ? rows[rows.length - 1].received_ms : null, last: rows.length ? rows[rows.length - 1].received_ms : since });
+  const last = rows.length ? rows[rows.length - 1].id : since;
+  return json(request, { ok: true, items, next: rows.length === 50 ? last : null, last });
 }
 
 export async function handle(request, env, core) {

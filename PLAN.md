@@ -69,7 +69,8 @@ tuning on your real recordings are what make them right.
 | App works with no server and no key: data saved on the phone (same server code, run on the phone with sql.js) | Built, tested (browser + automatic tests) |
 | Export / Import backup file | Built, tested (round trip) |
 | Optional "Back up to my server" (+ Android background-sync recordings picked up from the server) | Built, tested against a local server |
-| Repo ready to be public: history cleaned (signing key, database ID, field report), MIT license, README | Done; making it public is your click |
+| Repo ready to be public: history cleaned (signing key, database ID, field report) and pushed to a fresh repo (old commits can't be opened by link), MIT license, README | Done; making it public is your click |
+| Safety: two open copies can't overwrite each other; an empty phone can't wipe the server backup; Import keeps an undo copy and re-adds the phone's own recordings; storage protection asked for | Built, tested |
 
 ## 5. Learning loop — Built
 

@@ -49,6 +49,7 @@ ${backBar('Settings', '', undefined, '#/today')}
 ${demo ? '<p class="hint">Demo mode: nothing is saved.</p>' : ''}
 <p class="hint" style="margin-top:6px">Everything is saved on this phone. No account, no key. Make a backup now and then, so clearing the phone or Chrome doesn't lose it.</p>
 <p class="hint" id="dataCounts"></p>
+<p class="hint">${localStorage.getItem('kv_persist') === '1' ? 'Protected: the phone will not clear it to make room.' : localStorage.getItem('kv_persist') === '0' ? 'Not protected yet: the phone could clear it if space runs very low. Installing Kavana to the home screen usually fixes this.' : ''}</p>
 <button class="btn primary block" id="exportBk" style="margin-top:10px" ${demo ? 'disabled' : ''}>Export backup</button>
 <label class="btn block" style="margin-top:10px;${demo ? 'opacity:.45' : ''}">Import backup<input type="file" id="importBk" accept=".json,application/json" hidden ${demo ? 'disabled' : ''}></label>
 <p class="hint" id="bkMsg">${localStorage.getItem('kv_last_export') ? 'Last backup: ' + esc(ago(Number(localStorage.getItem('kv_last_export')))) + '.' : 'No backup made yet.'}</p>
@@ -135,7 +136,7 @@ ${TEFILLOS.map((t) => {
         $('bkMsg').textContent = 'Bringing the backup in…';
         try {
           const c = await importFromFile(f);
-          $('bkMsg').textContent = 'Backup brought in' + (c ? `: ${c.sessions} davenings, ${c.words} words.` : '.');
+          $('bkMsg').textContent = 'Backup brought in' + (c ? `: ${c.sessions} davenings, ${c.words} words` + (c.readded ? ` (plus ${c.readded} newer recordings from this phone)` : '') + '.' : '.') + ' The previous data is kept as one undo copy.';
           await refresh(); showCounts();
         } catch (err) { $('bkMsg').textContent = err.message; }
       });
@@ -156,7 +157,14 @@ ${TEFILLOS.map((t) => {
         try {
           await backupToServer();
           $('apiStatus').textContent = 'Backed up just now. From now on it backs up by itself after each change.';
-        } catch (e) { $('apiStatus').textContent = e.message; }
+        } catch (e) {
+          if (e.status === 409) {
+            // the server holds more davenings than this phone: most likely a new or cleared phone
+            $('apiStatus').textContent = e.message;
+            const restoreIt = await confirmSheet('Restore from your server?', e.message + ' Bring them onto this phone now?', 'Restore');
+            if (restoreIt) $('restoreSrv').click();
+          } else $('apiStatus').textContent = e.message;
+        }
       });
 
       $('restoreSrv').addEventListener('click', async () => {

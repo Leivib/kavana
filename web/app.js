@@ -89,6 +89,8 @@ async function start() {
     refresh();
     flushQueue();
     startAutoBackup();
+    // ask Chrome not to clear Kavana's storage when the phone runs low on space
+    navigator.storage?.persist?.().then((ok) => localStorage.setItem('kv_persist', ok ? '1' : '0')).catch(() => {});
     // recordings the Android app synced in the background to your server (only with server backup on)
     pullInbox(api.ingest).then((n) => { if (n) { refresh(); toast(`Added ${n} recording${n > 1 ? 's' : ''} synced in the background.`); } }).catch((e) => console.warn('inbox', e));
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw', e));

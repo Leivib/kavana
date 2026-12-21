@@ -31,13 +31,29 @@ async function idbGet(key) {
     q.onsuccess = () => ok(q.result); q.onerror = () => fail(q.error);
   });
 }
-async function idbPut(key, val) {
+/** Writes several keys in ONE transaction (all or nothing), committed to disk before resolving. */
+async function idbPutMany(entries) {
   const db = await idb();
   return new Promise((ok, fail) => {
     const tx = db.transaction('files', 'readwrite', { durability: 'strict' });
-    tx.objectStore('files').put(val, key);
+    for (const [k, v] of entries) tx.objectStore('files').put(v, k);
     tx.oncomplete = () => ok(); tx.onerror = () => fail(tx.error); tx.onabort = () => fail(tx.error);
   });
+}
+
+// ---------- one copy of the truth, even with several tabs/windows open ----------
+// The database file is saved together with a version number. Before every step this copy
+// checks the stored number; if another tab or the installed app saved since, it reloads
+// first, so an old open copy can never write its stale data over newer data.
+// Web Locks make the check-and-write atomic across tabs.
+let memVer = 0;
+function withLock(fn) {
+  return navigator.locks?.request ? navigator.locks.request('kavana-db', fn) : fn();
+}
+async function saveDb(d1, extra = []) {
+  memVer += 1;
+  await idbPutMany([['db', d1.db.export()], ['ver', memVer], ...extra]);
+  d1.dirty = false;
 }
 
 // ---------- sql.js ----------
@@ -105,15 +121,19 @@ async function openDb(bytes) {
   db.exec(await schema()); // CREATE ... IF NOT EXISTS: adds new tables, never changes data
   return new D1(db);
 }
-function getDb() {
-  if (!d1p) d1p = idbGet('db').then((b) => openDb(b ? new Uint8Array(b) : null));
+async function getDb() {
+  const stored = (await idbGet('ver')) || 0;
+  if (!d1p || stored !== memVer) {
+    d1p = idbGet('db').then((b) => openDb(b ? new Uint8Array(b) : null));
+    memVer = stored;
+  }
   return d1p;
 }
 
 // Every change is written to the phone's storage before the answer comes back,
 // so a recording is never acknowledged to the pen without being saved here.
 let chain = Promise.resolve();
-function serial(fn) { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; }
+function serial(fn) { const run = () => withLock(fn); const p = chain.then(run, run); chain = p.catch(() => {}); return p; }
 
 export function localRequest(method, path, body) {
   return serial(async () => {
@@ -124,7 +144,7 @@ export function localRequest(method, path, body) {
       else { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
     }
     const res = await handle(new Request('https://phone.local/api' + path, init), { DB: d1, LOCAL: true }, core);
-    if (d1.dirty) { await idbPut('db', d1.db.export()); d1.dirty = false; notifyChanged(); }
+    if (d1.dirty) { await saveDb(d1); notifyChanged(); }
     const text = await res.text();
     const data = text ? JSON.parse(text) : {};
     if (!res.ok) { const e = new Error(data.error || `Problem ${res.status}`); e.status = res.status; throw e; }
@@ -143,8 +163,10 @@ export async function importBytes(u8) {
     let test;
     try { test = await openDb(u8); test.db.exec('SELECT count(*) FROM sessions'); }
     catch { throw new Error('That file is not a Kavana backup (or it is damaged). Nothing was changed.'); }
-    await idbPut('db', test.db.export());
+    // keep the copy that was here, just in case (one level of undo)
+    const old = await idbGet('db');
     d1p = Promise.resolve(test);
+    await saveDb(test, old ? [['db-before-import', old]] : []);
     notifyChanged();
   });
 }

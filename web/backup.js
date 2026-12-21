@@ -3,7 +3,7 @@
 //  - Import: replaces what is on this phone with such a file.
 //  - Optional "Back up to my server": after changes, the same file is sent to the person's own
 //    Kavana server (PUT /api/backup), and can be brought back from there.
-import { exportBytes, importBytes, counts, onChanged } from './local/backend.js';
+import { exportBytes, importBytes, counts, onChanged, localRequest } from './local/backend.js';
 import { serverReq, backupConfigured } from './api.js';
 
 const FORMAT = 'kavana-backup';
@@ -32,7 +32,23 @@ async function restore(obj) {
   const raw = await gunzip(fromB64(obj.data));
   if (obj.sha && (await sha(raw)) !== obj.sha) throw new Error('That backup is damaged (its check does not match). Nothing was changed.');
   await importBytes(raw);
-  return obj.counts || null;
+  // Recordings this phone still has (from its pen syncs) but the backup may not: add them back.
+  // Adding the same recording twice is harmless (it is recognised and skipped).
+  const re = await readdPhoneRecordings();
+  const c = await counts();
+  return { ...c, readded: re };
+}
+
+async function readdPhoneRecordings() {
+  const { listRaw } = await import('./db.js');
+  const all = (await listRaw()).filter((x) => x && x.meta && (x.chunksB64 || x.bytesB64));
+  let added = 0;
+  for (let i = 0; i < all.length; i += 5) {
+    const items = all.slice(i, i + 5).map((x) => ({ meta: x.meta, chunksB64: x.chunksB64 || [x.bytesB64], hello: x.hello, phoneNowMs: x.phoneNowMs }));
+    const r = await localRequest('POST', '/ingest', { items });
+    added += r.added || 0;
+  }
+  return added;
 }
 
 // ---------- file export / import ----------
@@ -70,14 +86,14 @@ export function serverStatus() {
   return { last: Number(localStorage.getItem('kv_backup_last')) || null, error: localStorage.getItem('kv_backup_error') || '' };
 }
 
-export async function backupToServer() {
+export async function backupToServer({ force = false } = {}) {
   if (running) return null;
   running = true;
   try {
     const b = await makeBackup();
     const parts = [];
     for (let i = 0; i < b.data.length; i += PART) parts.push(b.data.slice(i, i + PART));
-    await serverReq('PUT', '/backup', { ms: b.exportedMs, sha: b.sha, bytes: b.bytes, counts: b.counts, parts }, { timeout: 120000 });
+    await serverReq('PUT', '/backup', { ms: b.exportedMs, sha: b.sha, bytes: b.bytes, counts: b.counts, parts, force }, { timeout: 120000 });
     localStorage.setItem('kv_backup_last', String(b.exportedMs));
     localStorage.removeItem('kv_backup_error');
     localStorage.removeItem('kv_backup_dirty');
