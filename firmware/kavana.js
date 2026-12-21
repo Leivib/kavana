@@ -119,6 +119,7 @@ function summaryByte(f) {
 }
 function onSecond(r) {
   if (!REC || REC.stopping) return;
+  capRoll(r.i); /* end of a minute: write that minute's strongest possible taps */
   var G = REC.g;
   if (!G.n) { G.e = 0; G.pk = 0; G.f = r.f; G.still = 1; }
   G.n++;
@@ -152,9 +153,23 @@ function onSecond(r) {
 var CAPS = { spike: 20, sweep: 40, btn: 10 };
 var LOW_FREE = 6000; /* below this, keep only the essentials (no candidate events) */
 function capGroup(kind) { return kind === 1 ? "spike" : (kind === 2 || kind === 5) ? "sweep" : "btn"; }
+/* Possible taps are kept per minute as the STRONGEST 20, not the first 20: real pointing
+   fills 20 slots within seconds (real pen 2026-12-21), and a deliberate tap is usually
+   sharper than pointing, so it now survives a busy minute. Written when the minute ends. */
+function flushSpikes() {
+  if (!REC.spk || !REC.spk.length) return;
+  REC.spk.sort(function (x, y) { return x.cs - y.cs; });
+  writeStillRun();
+  for (var i = 0; i < REC.spk.length; i++) {
+    var e = REC.spk[i];
+    recWrite([0x11, e.cs & 255, e.cs >> 8, e.a, e.b]);
+  }
+  REC.spk = [];
+}
 function capRoll(tSec) {
   var w = Math.floor(tSec / 60);
   if (w <= REC.capW) return; /* a late-reported event from the last minute counts in this one */
+  flushSpikes();
   if (REC.capOver > 0) {
     var ct = Math.round((REC.capW * 60 + 59) * 100) & 0xffff;
     recWrite([0x16, ct & 255, ct >> 8, REC.capOver > 254 ? 254 : REC.capOver, 0]);
@@ -166,10 +181,18 @@ function onEvent(ev) {
   capRoll(ev.t);
   var g = capGroup(ev.kind);
   /* in low-space mode keep only your own button taps (never false) */
-  if (REC.capN[g] >= CAPS[g] || (REC.low && g !== "btn")) { REC.capOver++; return; }
+  if ((g !== "spike" && REC.capN[g] >= CAPS[g]) || (REC.low && g !== "btn")) { REC.capOver++; return; }
+  var cs = Math.round(ev.t * 100) & 0xffff;
+  if (g === "spike") {
+    if (REC.spk.length < CAPS.spike) { REC.spk.push({ cs: cs, a: ev.a, b: ev.b }); return; }
+    var lo = 0;
+    for (var i = 1; i < REC.spk.length; i++) if (REC.spk[i].a < REC.spk[lo].a) lo = i;
+    if (ev.a > REC.spk[lo].a) REC.spk[lo] = { cs: cs, a: ev.a, b: ev.b };
+    REC.capOver++;
+    return;
+  }
   REC.capN[g]++;
   writeStillRun();
-  var cs = Math.round(ev.t * 100) & 0xffff;
   recWrite([0x10 | ev.kind, cs & 255, cs >> 8, ev.a, ev.b]);
 }
 
@@ -184,7 +207,7 @@ function startRec(why, firstMove) {
   var now = getTime();
   REC = { sid: BOOT.sid.toString(36), t0: now, first: firstMove || now, last: now,
     why: why, buf: [], n: -1, off: 0, still: 0, full: 0, secs: 0, bufSecs: 0,
-    sum: CFG.sum || 5, g: { n: 0 }, capW: 0, capN: { spike: 0, sweep: 0, btn: 0 }, capOver: 0 };
+    sum: CFG.sum || 5, g: { n: 0 }, capW: 0, capN: { spike: 0, sweep: 0, btn: 0 }, capOver: 0, spk: [] };
   /* back-dated start: the pen was already moving for ~20 s */
   try {
     S.writeJSON("kvm" + REC.sid, { sid: REC.sid, boot: BOOT.n, t0: REC.t0, first: REC.first,

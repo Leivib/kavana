@@ -12,15 +12,16 @@ export const DEFAULT_PARAMS = {
   version: 1,
   source: 'starter', // 'starter' | 'calibrated' | 'tuned'
   tap: {
-    minMag: 7000,   // a tap's jolt must be at least this big (above real pointing peaks, max ~6300 on 2026-12-21)
-    maxPre: 1000,   // the pen must be nearly still (mean jolt below this) just before the 1st tap (real pointing ~550-900)
+    minMag: 7000,   // GUESS until a real tap recording exists: a tap's jolt must be at least this big.
+                    // (2026-12-21, one unlabeled real session: pointing per-second peaks reached 13000)
+    maxPre: 1000,   // GUESS: "nearly still" just before the 1st tap; real pointing measured ~550-900
     gapMin: 0.15,   // seconds between the two taps of a double tap
     gapMax: 0.5,
     markGap: 3,     // at least 3 seconds between marks
   },
   line: {
     minPeak: 3000,     // the return sweep must be at least this fast
-    minAlong: 50,      // and must follow movement along the line (the other way); real pen ~80 on 2026-12-21
+    minAlong: 50,      // GUESS: movement along the line before a return (real, unlabeled: ~80 both ways)
     refractory: 1.5,   // at most one line return per 1.5 seconds
     sign: 'auto',      // which sweep direction is "return": 'auto', 1 (+) or -1 (-)
   },

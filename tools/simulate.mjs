@@ -23,7 +23,7 @@ function gauss(rand) { return Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.co
  *   {type:'walk', sec}                       pen carried around (random motion)
  * returns {samples:[[t,ax,ay,az,gx,gy,gz]], truth:{lines:[t], marks:[t], drifts:[[t0,t1]]}}
  */
-export function simulate(script, { hz = 26, seed = 7, axis = [0, 0, 1], t0 = 1000, tremor = 1, lineDeg = 10, tapG = 2 } = {}) {
+export function simulate(script, { hz = 26, seed = 7, axis = [0, 0, 1], t0 = 1000, tremor = 1, lineDeg = 10, tapG = 1 } = {}) {
   const rand = rng(seed);
   const dt = 1 / hz;
   const samples = [];
