@@ -165,7 +165,8 @@ function onEvent(ev) {
   if (!REC) return;
   capRoll(ev.t);
   var g = capGroup(ev.kind);
-  if (REC.capN[g] >= CAPS[g] || REC.low) { REC.capOver++; return; }
+  /* in low-space mode keep only your own button taps (never false) */
+  if (REC.capN[g] >= CAPS[g] || (REC.low && g !== "btn")) { REC.capOver++; return; }
   REC.capN[g]++;
   writeStillRun();
   var cs = Math.round(ev.t * 100) & 0xffff;

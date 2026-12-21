@@ -203,9 +203,16 @@ test('KV.tidy only restarts the pen when nothing is recording', () => {
 
 // Field report 2026-12-21: the old pen code filled its storage in 4 minutes with false
 // events, then its stop crashed (no red light, no session end).
-test('45 minutes of heavy, jittery pointing: the session survives and the stop works', () => {
-  const puck = makePuck({ capacity: 40000 }).boot();
-  puck.cmd('KV.cfg({sum:1})'); // data-logging mode = the most storage-hungry setting
+// The pen software itself sits in the same Storage (file "kvfw", ~12.3 KB), so the
+// realistic free space is what is left after it. (Real Puck size assumed 40 KB; check it.)
+import { FIRMWARE } from '../web/gen/firmware.js';
+function realPuck(capacity = 40000) {
+  const flash = new Map([['kvfw', new Uint8Array(FIRMWARE.length)]]);
+  return makePuck({ flash, capacity });
+}
+
+test('45 minutes of heavy, jittery pointing (normal mode): survives with room to spare, stop works', () => {
+  const puck = realPuck().boot();
   puck.press(1.2);
   const script = [];
   for (let i = 0; i < 47; i++) { script.push({ type: 'lines', n: 10, secPerLine: 3 }); script.push({ type: 'walk', sec: 25 }); }
@@ -229,7 +236,24 @@ test('45 minutes of heavy, jittery pointing: the session survives and the stop w
   const perMin = {};
   for (const e of dec.events) { const k = Math.floor(e.t / 60) + ':' + (e.kind === 1 ? 's' : e.kind === 2 || e.kind === 5 ? 'w' : 'o'); perMin[k] = (perMin[k] || 0) + 1; }
   for (const [k, n] of Object.entries(perMin)) assert.ok(n <= (k.endsWith('s') ? 22 : k.endsWith('w') ? 42 : 99), k + ' ' + n); // +2: an event that starts just before a minute boundary counts in the next minute
-  assert.ok(hello.free > 8000, 'room left: ' + hello.free + ' bytes; ' + r.raw.capped + ' candidates skipped by the caps');
+  assert.ok(hello.free > 6000, 'room left: ' + hello.free + ' bytes; ' + r.raw.capped + ' candidates skipped by the caps');
+});
+
+test('45 minutes of heavy jitter in data-logging mode: may run low, but keeps the whole session and stops cleanly', () => {
+  const puck = realPuck().boot();
+  puck.cmd('KV.cfg({sum:1})');
+  puck.press(1.2);
+  const script = [];
+  for (let i = 0; i < 47; i++) { script.push({ type: 'lines', n: 10, secPerLine: 3 }); script.push({ type: 'walk', sec: 25 }); }
+  const { samples } = simulate(script, { t0: puck.now + 0.1, tremor: 4, seed: 21 });
+  play(puck, samples);
+  puck.leds.length = 0;
+  puck.press(1.2);
+  assert.ok(puck.leds.some((l) => l[1] === 'red' && l[2] === 1), 'red stop light');
+  const hello = JSON.parse(puck.cmd('KV.hello(0)')[0].slice(2));
+  const { meta, chunks } = download(puck, hello.s[0]);
+  const dec = decodeChunks(chunks, { sum: meta.sum });
+  assert.ok(dec.durationSec >= (samples.at(-1)[0] - samples[0][0]) - 5, 'whole session kept (' + dec.durationSec + ' s, low=' + meta.low + ', full=' + meta.full + ')');
 });
 
 test('a completely full pen still stops cleanly with the red light', () => {

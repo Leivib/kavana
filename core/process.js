@@ -110,6 +110,8 @@ function buildSession(g, params, settings) {
   return {
     penKeys: g.parts.map((p) => p.key),
     suspect,
+    // the pen skipped some data (per-minute limit, or low on space): say so in the app
+    storageLimited: g.parts.some((p) => p.meta.low || p.meta.full) || (det.raw.capped || 0) > 0,
     // what the mark placement used (minus tefillah/startPoint/timeline/markSec), so a
     // changed tefillah or new timeline can re-place marks without re-decoding
     posInput: { baseMs: base + W * 1000, duration: posInput.duration, lineReturns: posInput.lineReturns, stills: posInput.stills, drifts: posInput.drifts, dateMs: posInput.dateMs, tz: posInput.tz },

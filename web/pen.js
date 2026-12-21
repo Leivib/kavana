@@ -81,7 +81,11 @@ export async function setupPen(onProgress = () => {}) {
   onProgress('Clearing the pen…', 0.04);
   await pen.write('\x10reset(true);\n');
   await sleep(1500);
-  // Room check BEFORE erasing anything, so a full pen never ends up with no software.
+  // The old app saved its recordings with S.open("kav","a"), which Storage keeps as several
+  // pieces; only StorageFile.erase() removes them all. Its data is not used (old history comes
+  // from the CSV export), so it is cleared first, before measuring how much room there is.
+  await pen.cmd('var S=require("Storage");try{S.open("kav","r").erase()}catch(e){};S.erase("kav");S.erase("kavmeta");print("@X")', '@X', 10000, 'a reply after clearing the old app\'s data');
+  // Room check BEFORE erasing our own software, so a full pen never ends up with no software.
   const roomJs = `var S=require("Storage");var b=S.read(".boot0"),f=S.read("kvfw");var r=S.getFree()+(b?b.length:0)+(f?f.length:0);if(r<${total + 256}){S.compact();r=S.getFree()+(b?b.length:0)+(f?f.length:0);}print("@F"+r)`;
   const room = Number((await pen.cmd(roomJs, '@F', 20000, 'how much room it has')).slice(2));
   if (!(room >= total + 256)) throw new BleError('The pen is too full to take the software. Sync it first, then try again. Nothing was changed.');

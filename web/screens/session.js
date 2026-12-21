@@ -159,6 +159,7 @@ export function render(params) {
 ${backBar(s.tefillah ? TNAME[s.tefillah] : 'Davening', sub, `<button class="iconbtn" data-act="menu" aria-label="More options">${icon.more()}</button>`, '#/today')}
 <div class="scroll">
 ${pickTef}
+${(s.storageLimited || s.detect?.storageLimited) ? `<div class="card m16 pad" style="margin-top:12px"><p style="font-size:14px;line-height:1.45;color:var(--muted);margin:0">The pen skipped some movements in this recording (it hit its per-minute limit or ran low on space), so the counts may be a little low. Syncing every day keeps it from running low.</p></div>` : ''}
 ${s.suspect && !s.excluded ? `<div class="card m16 pad" style="margin-top:12px;border-color:var(--orange)"><p style="font-size:14px;line-height:1.45;color:var(--body);margin:0">${esc(s.suspect)}</p><button class="btn small block" data-act="exclude" style="margin-top:10px">Don't count this one</button></div>` : ''}
 <div class="ring" style="width:190px;height:190px;margin:10px auto 0">${ringSvg(190, pct)}
 <div class="in"><div class="cap" style="color:var(--muted);letter-spacing:0.3em;font-weight:700">Kavana</div>

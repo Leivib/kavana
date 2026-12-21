@@ -77,6 +77,10 @@ jobs:
             fi
           fi
           if [ -z "$ID" ]; then echo "::error::Could not find or create the kavana-v2 database"; exit 1; fi
+          # safety: whatever id we ended up with must belong to the database named kavana-v2
+          npx --yes $WRANGLER d1 list --json > d1.json
+          NAME=$(node -e "const l=JSON.parse(require('fs').readFileSync('d1.json','utf8'));const d=l.find(x=>x.uuid==='$ID');console.log(d?d.name:'')")
+          if [ "$NAME" != "kavana-v2" ]; then echo "::error::Database $ID is '$NAME', not kavana-v2. Refusing to touch another app's database."; exit 1; fi
           sed -i "s/REPLACE_WITH_D1_ID/$ID/" wrangler.toml
           echo "Database id: $ID"
           echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -112,6 +116,13 @@ jobs:
       - name: Build the web app
         run: npm ci && node tools/build.mjs
       - name: Make sure the Pages project exists
-        run: npx --yes $WRANGLER pages project create kavana --production-branch=main || echo "Pages project already exists."
+        run: |
+          if npx --yes $WRANGLER pages project create kavana --production-branch=main > out.txt 2>&1; then
+            cat out.txt
+          elif grep -qi "already exists" out.txt; then
+            echo "The kavana Pages project already exists (made by an earlier run)."
+          else
+            cat out.txt; exit 1
+          fi
       - name: Deploy the web app (Cloudflare Pages)
         run: npx --yes $WRANGLER pages deploy web --project-name=kavana --branch=main --commit-dirty=true

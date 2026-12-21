@@ -53,14 +53,8 @@ Both start with steps 1 and 2.
 
 ## Way A – automatic from GitHub
 
-### Step 3A. Make the database
-
-1. In Cloudflare, left menu → **Storage & Databases** → **D1 SQL Database** → **Create**.
-2. **Name:** `kavana` (exactly that). Tap **Create**.
-3. On the database page, copy the **Database ID** (a long code like `3f2a…`). This is your
-   `D1_DATABASE_ID`.
-
-(You don't need to create the tables yourself; GitHub does that on every deploy, safely.)
+(No database step: the deploy creates its own database, **kavana-v2**, by itself. It never
+uses a database called "kavana", which the old app may have.)
 
 ### Step 4A. Pick your personal key (Set your personal key)
 
@@ -79,13 +73,13 @@ without it is turned away. You'll type the same key into the app's **Settings** 
    |---|---|
    | `CLOUDFLARE_API_TOKEN` | the token from step 2.8 |
    | `CLOUDFLARE_ACCOUNT_ID` | the Account ID from step 2.10 |
-   | `D1_DATABASE_ID` | the Database ID from step 3A |
    | `KAVANA_KEY` | your personal key from step 4A |
 4. To deploy right away: tap **Actions** (top of the repo) → **Test and deploy** → **Run workflow**
-   → **Run workflow**. After that it runs by itself on every change to `main`.
+   → **Run workflow**. Do the same whenever you want a new version live; it never deploys on its own.
 5. When it finishes with a green tick, your server is at
    `https://kavana-server.<your-subdomain>.workers.dev` and the app at `https://kavana.pages.dev`
-   (Cloudflare shows the exact addresses under **Workers & Pages**).
+   or, if that name is taken, a similar address that Cloudflare picks (the exact addresses are
+   under **Workers & Pages**, and in the workflow's log).
 
 If the token secrets are missing, the workflow still runs the tests and simply skips the
 deploy, with a note saying so. The web app and the server are deployed by separate jobs, so a

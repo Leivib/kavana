@@ -498,6 +498,7 @@ async function rebuild(env, core, logs, ctx) {
       params: s.params || null,
       gyro: Boolean(s.gyro),
       suspect: s.suspect || null,
+      storageLimited: Boolean(s.storageLimited),
       date: s.date ?? null,
       posInput,
       parts: parts.map((p) => ({ rawLogId: p.id, boot: p.pen_boot, sid: p.pen_sid, startMs: p.start_ms, endMs: p.end_ms })),
