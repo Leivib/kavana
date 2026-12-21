@@ -70,10 +70,10 @@ ${demo ? '<p class="hint">Demo mode: nothing is saved.</p>' : ''}
 <div class="card pad" style="margin-top:12px">
 <div class="cap">Pen</div>
 ${ble ? '' : '<p class="hint" style="color:var(--orange)">This browser has no Bluetooth. Open Kavana in Chrome on your Android phone to set up and sync the pen.</p>'}
-<div class="listrow"><span style="flex:1;font-weight:700">Battery</span><span class="muted" style="font-weight:700">${ok(p.bat) ? p.bat + '%' : '–'}</span></div>
-<div class="listrow"><span style="flex:1;font-weight:700">Room left on the pen</span><span class="muted" style="font-weight:700">${esc(storageText(p))}</span></div>
-<div class="listrow"><span style="flex:1;font-weight:700">Last sync</span><span class="muted" style="font-weight:700">${ok(p.lastSync) ? esc(ago(p.lastSync)) : '–'}</span></div>
-<div class="listrow"><span style="flex:1;font-weight:700">Pen software</span><span class="muted" style="font-weight:700">${p.fw ? esc(p.fw) : '–'}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Battery</span><span class="muted" style="font-weight:700" id="pBat">${ok(p.bat) ? p.bat + '%' : '–'}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Room left on the pen</span><span class="muted" style="font-weight:700" id="pRoom">${esc(storageText(p))}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Last sync</span><span class="muted" style="font-weight:700" id="pSync">${ok(p.lastSync) ? esc(ago(p.lastSync)) : '–'}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Pen software</span><span class="muted" style="font-weight:700" id="pFw">${p.fw ? esc(p.fw) : '–'}</span></div>
 <div class="listrow" id="queueRow" hidden><span style="flex:1;font-weight:700">Waiting to upload</span><span class="muted" style="font-weight:700" id="queueN"></span></div>
 <button class="btn primary block" id="sync" style="margin-top:8px" ${ble || demo ? '' : 'disabled'}>Sync now</button>
 <button class="btn block" id="setup" style="margin-top:10px" ${ble ? '' : 'disabled'}>Set up pen</button>
@@ -186,7 +186,15 @@ ${TEFILLOS.map((t) => {
         } catch (e) { $('apiStatus').textContent = e.message; }
       });
 
-      $('sync').addEventListener('click', () => runSync());
+      // this screen stays put during a sync or setup, so refresh the pen rows when they finish
+      const showPen = () => {
+        const q = pen();
+        $('pBat').textContent = ok(q.bat) ? q.bat + '%' : '–';
+        $('pRoom').textContent = storageText(q);
+        $('pSync').textContent = ok(q.lastSync) ? ago(q.lastSync) : '–';
+        $('pFw').textContent = q.fw ? q.fw : '–';
+      };
+      $('sync').addEventListener('click', async () => { await runSync(); showPen(); });
 
       // from the welcome card: go straight to setting up the pen
       if (q.setup && !demo) setTimeout(() => { history.replaceState(null, '', '#/settings'); $('setup').scrollIntoView({ block: 'center' }); $('setup').click(); }, 150);
@@ -249,7 +257,8 @@ ${TEFILLOS.map((t) => {
         btn.disabled = true;
         $('setupBox').hidden = false;
         try {
-          const r = await setupPen((msg, frac) => { $('setupMsg').textContent = msg; $('bar').style.width = `${Math.round(frac * 100)}%`; });
+          const r = await setupPen((msg, frac) => { $('setupMsg').textContent = msg; if (Number.isFinite(frac)) $('bar').style.width = `${Math.round(frac * 100)}%`; });
+          showPen();
           toast(r.answered ? `Pen is set up (version ${r.version}).` : 'Copied to the pen. Press its button, then Sync.');
         } catch (e) {
           $('setupMsg').textContent = e.message;

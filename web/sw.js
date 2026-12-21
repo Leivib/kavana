@@ -2,11 +2,11 @@
 // to the cache only when offline, so an update (including new pen software in
 // gen/firmware.js) is never hidden behind an old cached copy. Bump CACHE on each release. The Kavana server and Sefaria are never cached
 // here: their answers must be live.
-const CACHE = 'kavana-shell-v6';
+const CACHE = 'kavana-shell-v7';
 const SHELL = [
   './', './index.html', './styles.css', './app.js', './ui.js', './store.js', './api.js', './db.js',
   './ble.js', './pen.js', './core.js', './fallback.js', './actions.js', './sefaria.js',
-  './manifest.webmanifest', './icon.svg', './icon-maskable.svg',
+  './manifest.webmanifest', './icon.svg', './icon-maskable.svg', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png',
   './screens/today.js', './screens/session.js', './screens/week.js', './screens/words.js',
   './screens/quiz.js', './screens/settings.js', './screens/calibrate.js', './screens/aftersync.js',
   './screens/marks.js', './screens/reader.js', './demo.js',
