@@ -45,7 +45,7 @@ export function welcomeCard() {
   const ready = !!(p.fw || p.setupMs);
   return `<div class="card m16 welcome">
 <h2>Welcome to Kavana</h2>
-<p>${ready ? 'Your pen is ready. Daven with it, then sync here and your davening shows up.' : 'Kavana shows how you daven, day by day. Start by putting the Kavana software on your pen. It takes about 30 seconds.'}</p>
+<p>${ready ? 'Your pen is ready. Daven with it, then sync here and your davening shows up.' : 'Kavana shows how you daven, day by day. Start by putting the Kavana software on your pen. Keep the phone next to it; it usually takes under a minute.'}</p>
 ${ready ? '<button class="btn primary block" data-act="sync">Sync your pen</button>' : '<a class="btn primary block" href="#/settings?setup=1">Set up your pen</a>'}
 </div>`;
 }

@@ -189,7 +189,7 @@ ${TEFILLOS.map((t) => {
       $('sync').addEventListener('click', () => runSync());
 
       // from the welcome card: go straight to setting up the pen
-      if (q.setup && !demo) setTimeout(() => { $('setup').scrollIntoView({ block: 'center' }); $('setup').click(); }, 150);
+      if (q.setup && !demo) setTimeout(() => { history.replaceState(null, '', '#/settings'); $('setup').scrollIntoView({ block: 'center' }); $('setup').click(); }, 150);
 
       root.querySelectorAll('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => {
         window.kvSetTheme?.(b.dataset.themePick);
