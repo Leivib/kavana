@@ -3,6 +3,8 @@
 import { loadCore } from './core.js';
 import { store, init, refresh, onChange } from './store.js';
 import { flushQueue } from './actions.js';
+import { startAutoBackup, pullInbox } from './backup.js';
+import { api } from './api.js';
 import { toast } from './ui.js';
 
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
@@ -86,7 +88,9 @@ async function start() {
   if (!DEMO) {
     refresh();
     flushQueue();
-    window.addEventListener('online', () => flushQueue());
+    startAutoBackup();
+    // recordings the Android app synced in the background to your server (only with server backup on)
+    pullInbox(api.ingest).then((n) => { if (n) { refresh(); toast(`Added ${n} recording${n > 1 ? 's' : ''} synced in the background.`); } }).catch((e) => console.warn('inbox', e));
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw', e));
   } else {
     toast('Demo mode: sample data, nothing is saved.');

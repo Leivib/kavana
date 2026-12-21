@@ -3,6 +3,7 @@
 //  2. dist/kavana.fw.js  - the pen firmware: features.js + firmware/kavana.js, whitespace-minified
 //  3. web/gen/firmware.js - the firmware as a JS string for the "Set up pen" button
 //  4. web/core/           - a copy of core/ so the web app can import it
+//  5. web/server/, web/vendor/ - the server code + sql.js, so the app works with no server
 import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, existsSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +39,14 @@ writeFileSync(r('web/gen/features.mjs'),
 
 rmSync(r('web/core'), { recursive: true, force: true });
 cpSync(r('core'), r('web/core'), { recursive: true });
+
+// the phone's own copy of the server code (web/local/backend.js runs it) and its database library
+rmSync(r('web/server'), { recursive: true, force: true });
+mkdirSync(r('web/server'), { recursive: true });
+for (const f of ['src/app.js', 'src/csv.js', 'schema.sql']) copyFileSync(r('worker/' + f), r('web/server/' + f.split('/').pop()));
+mkdirSync(r('web/vendor'), { recursive: true });
+for (const f of ['sql-wasm.js', 'sql-wasm.wasm']) copyFileSync(r('node_modules/sql.js/dist/' + f), r('web/vendor/' + f));
+copyFileSync(r('node_modules/sql.js/LICENSE'), r('web/vendor/sql.js-LICENSE.txt'));
 
 // the Android bridge (used only inside the APK) lives in android/bridge/
 if (existsSync(r('android/bridge/ble-capacitor.js'))) copyFileSync(r('android/bridge/ble-capacitor.js'), r('web/gen/ble-capacitor.js'));

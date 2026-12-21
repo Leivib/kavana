@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # needed to update the "latest-apk" release
+  contents: write # needed to update the "latest-apk" release (only when run by hand)
 
 concurrency:
   group: android-apk
@@ -61,30 +61,19 @@ jobs:
         working-directory: android
         run: npm run sync
 
-      - name: Use one fixed signing key for every build
-        # Android only installs an update over the old app if both are signed with the same key.
-        # The key is a DEBUG key kept in this private repo (android/native/kavana-debug.keystore,
-        # password "android"). The first build makes it and saves it to the repo; every later
-        # build uses that same file. A secret ANDROID_DEBUG_KEYSTORE_B64 overrides it.
+      - name: Use the signing key from the ANDROID_DEBUG_KEYSTORE_B64 secret
+        # Android only installs an update over the old app if both are signed with the same key,
+        # so every build uses the one key kept as a GitHub secret (never as a file in this repo).
+        # Forks: make your own (see android/README.md "Signing key") or the build stops here.
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
         run: |
-          mkdir -p ~/.android
-          KS=android/native/kavana-debug.keystore
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-          elif [ -f "$KS" ]; then
-            cp "$KS" ~/.android/debug.keystore
-          else
-            keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 -storepass android -keypass android \
-              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            cp "$KS" ~/.android/debug.keystore
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add "$KS"
-            git commit -m "Save the APK signing key so every build can update the installed app [skip ci]"
-            git push origin HEAD:${GITHUB_REF_NAME}
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::No ANDROID_DEBUG_KEYSTORE_B64 secret. See android/README.md, 'Signing key'."
+            exit 1
           fi
+          mkdir -p ~/.android
+          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
           echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
 
       - name: Build the APK

@@ -1,5 +1,7 @@
 import { store, refresh, saveSettings } from '../store.js';
-import { getConfig, setConfig, configured, api } from '../api.js';
+import { getConfig, setConfig, backupConfigured, api } from '../api.js';
+import { exportToFile, importFromFile, backupToServer, restoreFromServer, serverStatus } from '../backup.js';
+import { counts as localCounts } from '../local/backend.js';
 import { bleSupported, isNativeApp, pen as penConn } from '../ble.js';
 import { penInfo, setupPen, penCfg, queueCfg, applyPendingCfg, pendingCfg } from '../pen.js';
 import { runSync } from '../actions.js';
@@ -43,12 +45,25 @@ ${backBar('Settings', '', undefined, '#/today')}
 <div class="scroll"><div class="m16">
 
 <div class="card pad" style="margin-top:14px">
-<div class="cap">Your Kavana server</div>
-${demo ? '<p class="hint">Demo mode: nothing is saved or sent.</p>' : ''}
-<label class="field"><span class="cap">Server address</span><input class="input" id="api" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://kavana.yourname.workers.dev" value="${esc(cfg.base)}" ${demo ? 'disabled' : ''}></label>
-<label class="field"><span class="cap">Your key</span><input class="input" id="key" type="password" autocomplete="off" placeholder="The key you were given" value="${esc(cfg.key)}" ${demo ? 'disabled' : ''}></label>
-<button class="btn primary block" id="saveApi" style="margin-top:12px" ${demo ? 'disabled' : ''}>Save and test</button>
-<p class="hint" id="apiStatus">${configured() ? (store.error ? esc(store.error) : store.loadedMs ? `Connected. Last loaded ${esc(ago(store.loadedMs))}.` : 'Saved.') : 'Not set up yet.'}</p>
+<div class="cap">Your data</div>
+${demo ? '<p class="hint">Demo mode: nothing is saved.</p>' : ''}
+<p class="hint" style="margin-top:6px">Everything is saved on this phone. No account, no key. Make a backup now and then, so clearing the phone or Chrome doesn't lose it.</p>
+<p class="hint" id="dataCounts"></p>
+<button class="btn primary block" id="exportBk" style="margin-top:10px" ${demo ? 'disabled' : ''}>Export backup</button>
+<label class="btn block" style="margin-top:10px;${demo ? 'opacity:.45' : ''}">Import backup<input type="file" id="importBk" accept=".json,application/json" hidden ${demo ? 'disabled' : ''}></label>
+<p class="hint" id="bkMsg">${localStorage.getItem('kv_last_export') ? 'Last backup: ' + esc(ago(Number(localStorage.getItem('kv_last_export')))) + '.' : 'No backup made yet.'}</p>
+</div>
+
+<div class="card pad" style="margin-top:12px">
+<div class="listrow" style="padding-top:0"><div style="flex:1"><div style="font-weight:700">Back up to my server</div><div class="rowsub">Optional. Only if you run your own Kavana server.</div></div>
+<button class="toggle-hit" id="srvOn" role="switch" aria-checked="${localStorage.getItem('kv_backup') === '1'}" aria-label="Back up to my server" ${demo ? 'disabled' : ''}><span class="toggle" aria-checked="${localStorage.getItem('kv_backup') === '1'}"></span></button></div>
+<div id="srvBox" ${localStorage.getItem('kv_backup') === '1' ? '' : 'hidden'}>
+<label class="field"><span class="cap">Server address</span><input class="input" id="api" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://kavana-server.yourname.workers.dev" value="${esc(cfg.base)}"></label>
+<label class="field"><span class="cap">Your key</span><input class="input" id="key" type="password" autocomplete="off" placeholder="Your server's key" value="${esc(cfg.key)}"></label>
+<button class="btn primary block" id="saveApi" style="margin-top:12px">Save and back up now</button>
+<button class="btn block" id="restoreSrv" style="margin-top:10px">Restore from my server</button>
+<p class="hint" id="apiStatus">${(() => { const st = serverStatus(); return st.error ? esc(st.error) : st.last ? 'Last backed up ' + esc(ago(st.last)) + '.' : 'Not backed up yet.'; })()}</p>
+</div>
 </div>
 
 <div class="card pad" style="margin-top:12px">
@@ -99,17 +114,61 @@ ${TEFILLOS.map((t) => {
       const $ = (id) => root.querySelector('#' + id);
       if (!demo) db.listRaw({ pendingOnly: true }).then((l) => { if (l.length) { $('queueRow').hidden = false; $('queueN').textContent = String(l.length); } }).catch(() => {});
 
+      const showCounts = () => { if (!demo) localCounts().then((c) => { $('dataCounts').textContent = `On this phone: ${c.sessions} ${c.sessions === 1 ? 'davening' : 'davenings'}, ${c.words} ${c.words === 1 ? 'word' : 'words'}.`; }).catch(() => {}); };
+      showCounts();
+
+      $('exportBk').addEventListener('click', async () => {
+        $('bkMsg').textContent = 'Making the backup…';
+        try {
+          const r = await exportToFile();
+          if (r) { localStorage.setItem('kv_last_export', String(Date.now())); $('bkMsg').textContent = `Backup made: ${r.name}. Keep it somewhere safe (Google Drive, or email it to yourself).`; }
+          else $('bkMsg').textContent = 'Backup cancelled.';
+        } catch (e) { $('bkMsg').textContent = e.message; }
+      });
+
+      $('importBk').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (!f) return;
+        const yes = await confirmSheet('Replace what is on this phone?', `Everything Kavana has on this phone will be replaced with the backup "${f.name}". Export a backup first if you want to keep what is here now.`, 'Replace');
+        if (!yes) return;
+        $('bkMsg').textContent = 'Bringing the backup in…';
+        try {
+          const c = await importFromFile(f);
+          $('bkMsg').textContent = 'Backup brought in' + (c ? `: ${c.sessions} davenings, ${c.words} words.` : '.');
+          await refresh(); showCounts();
+        } catch (err) { $('bkMsg').textContent = err.message; }
+      });
+
+      $('srvOn').addEventListener('click', (e) => {
+        const b = e.currentTarget;
+        const on = b.getAttribute('aria-checked') !== 'true';
+        if (on) localStorage.setItem('kv_backup', '1'); else localStorage.removeItem('kv_backup');
+        b.setAttribute('aria-checked', String(on));
+        b.firstElementChild.setAttribute('aria-checked', String(on));
+        $('srvBox').hidden = !on;
+      });
+
       $('saveApi').addEventListener('click', async () => {
         setConfig($('api').value, $('key').value);
-        $('apiStatus').textContent = 'Testing…';
+        if (!backupConfigured()) { $('apiStatus').textContent = 'Add both the server address and the key.'; return; }
+        $('apiStatus').textContent = 'Backing up…';
         try {
-          await api.state();
-          $('apiStatus').textContent = 'Connected.';
-          toast('Connected to your Kavana server.');
-          refresh();
-        } catch (e) {
-          $('apiStatus').textContent = e.message;
-        }
+          await backupToServer();
+          $('apiStatus').textContent = 'Backed up just now. From now on it backs up by itself after each change.';
+        } catch (e) { $('apiStatus').textContent = e.message; }
+      });
+
+      $('restoreSrv').addEventListener('click', async () => {
+        setConfig($('api').value, $('key').value);
+        const yes = await confirmSheet('Restore from your server?', 'Everything Kavana has on this phone will be replaced with the copy on your server.', 'Restore');
+        if (!yes) return;
+        $('apiStatus').textContent = 'Restoring…';
+        try {
+          const c = await restoreFromServer();
+          $('apiStatus').textContent = 'Restored' + (c ? `: ${c.sessions} davenings, ${c.words} words.` : '.');
+          await refresh(); showCounts();
+        } catch (e) { $('apiStatus').textContent = e.message; }
       });
 
       $('sync').addEventListener('click', () => runSync());
@@ -136,7 +195,7 @@ ${TEFILLOS.map((t) => {
                 const address = penConn.address;
                 if (!address) throw new Error('Sync the pen once first (Sync now), so the app knows which pen is yours.');
                 const { base, key } = getConfig();
-                if (!base) throw new Error('Add your server address above first.');
+                if (!base || !key) throw new Error('Automatic sync sends recordings to your own server, so it needs "Back up to my server" turned on with an address and key. Without that, use Sync now.');
                 const perms = await KavanaBle.requestPermissions();
                 if (perms && perms.bluetooth === false) throw new Error('Kavana needs the Nearby devices permission for this.');
                 await KavanaBle.enableAutoSync({ address, apiBase: base + '/api', apiKey: key });

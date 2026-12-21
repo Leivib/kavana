@@ -1,14 +1,14 @@
 # Kavana backend (the server)
 
-This folder is the small server that keeps your davening history in the cloud. It runs on
-Cloudflare (free plan is enough). The app on your phone sends each pen recording here; the
-server works out the lines, marks and drifts, and keeps everything so it can be re-checked
-later when the settings get better.
+**You don't need this to use Kavana.** The app keeps everything on the phone and runs this same
+code there. This server is optional: it holds a backup copy of your phone's data (Settings →
+**Back up to my server**) and receives recordings from the Android app's background sync,
+which the app then picks up. It runs on Cloudflare (free plan is enough).
 
 You only do this setup once. There are two ways:
 
-* **Way A – from GitHub, no computer needed** (works from your phone's browser). Every time new
-  code reaches the `main` branch, GitHub puts it online by itself.
+* **Way A – from GitHub, no computer needed** (works from your phone's browser). You start each
+  deploy by hand (Actions → Test and deploy → Run workflow).
 * **Way B – from a computer** with Node.js installed, typing a few commands.
 
 Both start with steps 1 and 2.

@@ -34,6 +34,9 @@ One user: Leivi, davening with the pen in shul, syncing at home. What can break:
   reset, or a mark placed in the wrong section. Show confidence, keep raw data, allow fixes.
 - **Battery**: the target is at least a month on a CR2032; recording at a high rate all the
   time would drain it in days.
-- **Privacy**: davening history and the API key. The Worker needs the Bearer key; never
-  commit keys; the CSV import holds his old history.
+- **Privacy / open source**: the repo is meant to be public. Data lives on the phone
+  (web/local/backend.js runs worker/src/app.js on sql.js); the server is optional backup and
+  needs the Bearer key. Never commit keys, signing keys (use the ANDROID_DEBUG_KEYSTORE_B64
+  secret), Cloudflare IDs (wrangler.toml keeps REPLACE_WITH_D1_ID), or anything from
+  data/private (keys, field reports, real sessions).
 - Deploys (Cloudflare, GitHub Releases) are confirmed with Leivi first.

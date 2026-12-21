@@ -43,7 +43,7 @@ export function render() {
   if (cur === 'summary') {
     const n = sessions.length || ls.summaries.length;
     body = `<h2 style="font-size:22px;margin:16px 4px 0">Synced ${n} davening${n === 1 ? '' : 's'}</h2>
-${ls.offline ? `<div class="note" style="border-color:var(--orange)">Saved on this phone. ${esc(ls.why || "It will upload to your Kavana server as soon as you're online.")}</div>` : ''}
+${ls.offline ? `<div class="note" style="border-color:var(--orange)">${esc(ls.why || "Saved on this phone. It will be worked out next time.")}</div>` : ''}
 ${ls.summaries.map((sm) => {
       const s = sm.sessionId ? sessionById(sm.sessionId) : null;
       const m = s ? metricsOf(s) : null;

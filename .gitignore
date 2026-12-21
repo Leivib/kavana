@@ -12,3 +12,10 @@ local.properties
 data/private/
 core/features.mjs
 web/core/
+web/server/
+web/vendor/
+*.keystore
+*.jks
+*.p12
+.env*
+*.pem

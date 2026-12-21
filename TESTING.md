@@ -77,7 +77,8 @@ The detection rules start with rough values. They get good by tuning on your rea
 3. For line counting, do a few **page tests**: point along exactly one page and write how many
    lines it has. Label it "lines: 22".
 4. When you have about 10 labeled sessions and 5 page tests, run tuning (I'll do this with you):
-   `node tools/fetch-labeled.mjs` then `node tools/tune.mjs data/private/labeled/`.
+   Settings → **Export backup**, copy the file to the computer, then
+   `node tools/labeled-from-backup.mjs <the backup file>` and `node tools/tune.mjs data/private/labeled/`.
    It prints whether the targets are met: **marks 9 out of 10 right** with almost no false
    ones, and **lines within 15%**.
 
@@ -87,6 +88,11 @@ After a few days of record → sync → record, look at Settings → pen storage
 "Room for about N hours" should go back up after every sync (the pen tidies its memory and
 restarts itself quietly after a sync when it's getting full). If it keeps going down, tell me:
 that's a known risk on the real Puck that the computer tests can't show.
+
+## 6¾. Back up
+
+Everything is saved on the phone only. Settings → **Export backup** once a week (save it to
+Google Drive or email it to yourself). On a new or cleared phone: Settings → **Import backup**.
 
 ## 7. Bring over the old app's history
 

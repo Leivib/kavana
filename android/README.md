@@ -119,9 +119,22 @@ GitHub Actions does it on every push to `main` (`.github/workflows/android.yml`)
 `node tools/build.mjs` → `npm ci` in `android/` → `npm run sync` → `./gradlew assembleDebug` in
 `android/native` (JDK 21, Android SDK 35) → uploads `kavana.apk` as a build artifact. The
 **latest-apk** release (what you download on the phone) is only updated when you start the
-build by hand: Actions tab → **Android APK** → **Run workflow**. The first build also saves the
-signing key into the repo (`android/native/kavana-debug.keystore`, a debug key) so every
-later APK installs as an update without losing data.
+build by hand: Actions tab → **Android APK** → **Run workflow**. Every build signs the app with the key in the `ANDROID_DEBUG_KEYSTORE_B64` secret, so each
+new APK installs as an update without losing data.
+
+### Signing key
+
+The key is never stored in this repo. To make your own (for example in a fork), on any computer
+with OpenSSL:
+
+```
+openssl req -x509 -newkey rsa:2048 -nodes -keyout k.pem -out c.pem -days 10000 -subj "/CN=Kavana Android"
+openssl pkcs12 -export -in c.pem -inkey k.pem -name androiddebugkey -out signing.p12 -passout pass:android
+```
+
+Then add the base64 of `signing.p12` as the repository secret `ANDROID_DEBUG_KEYSTORE_B64`
+(GitHub: Settings → Secrets and variables → Actions → New repository secret). Keep the file:
+losing it means the next APK will not install over the old one.
 
 On a computer with JDK 21 and the Android SDK: `cd android && npm ci && npm run build:apk`.
 

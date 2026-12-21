@@ -68,16 +68,11 @@ export async function runSync() {
     let res = null;
     let offline = false;
     let why = '';
-    if (configured()) {
-      banner('Sending to your Kavana server…');
-      try { res = await uploadQueued(); } catch (e) {
-        offline = true;
-        console.warn(e);
-        why = e.offline ? "It will upload as soon as you're online." : e.status === 401 || e.status === 403 ? 'The server said your key is wrong, so it could not upload. Check the key in Settings.' : `The server could not take it yet (${e.message}) It will try again later.`;
-      }
-    } else {
+    banner('Working out your davening…');
+    try { res = await uploadQueued(); } catch (e) {
       offline = true;
-      why = 'Add your server address in Settings so it can upload.';
+      console.warn(e);
+      why = `The recording is saved on this phone, but it could not be worked out yet (${e.message}). It will try again next time.`;
     }
     if (res) {
       mergeIngest(res);
@@ -103,13 +98,13 @@ export async function runSync() {
 
 /** Quietly uploads anything saved on the phone but not yet on the server. */
 export async function flushQueue() {
-  if (store.demo || !configured() || !navigator.onLine) return;
+  if (store.demo || !configured()) return;
   try {
     const res = await uploadQueued();
     if (res?.uploaded) {
       mergeIngest(res);
       await refresh();
-      toast(`Uploaded ${res.uploaded} recording${res.uploaded > 1 ? 's' : ''} saved on this phone.`);
+      toast(`Worked out ${res.uploaded} recording${res.uploaded > 1 ? 's' : ''} saved on this phone.`);
     }
   } catch (e) {
     console.warn('upload later', e);

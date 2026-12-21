@@ -114,3 +114,18 @@ CREATE TABLE IF NOT EXISTS pen_battery (
   free          INTEGER,                  -- free storage bytes
   fw            TEXT
 );
+
+-- Optional "back up to my server": a copy of the phone's whole Kavana database
+-- (gzip, base64), split into parts so each row stays well under D1's size limits.
+CREATE TABLE IF NOT EXISTS backups (
+  part INTEGER PRIMARY KEY,
+  data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS backup_info (
+  k INTEGER PRIMARY KEY CHECK (k = 1),
+  ms INTEGER NOT NULL,
+  parts INTEGER NOT NULL,
+  bytes INTEGER NOT NULL,
+  sha TEXT NOT NULL,
+  counts_json TEXT
+);

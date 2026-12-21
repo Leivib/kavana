@@ -62,6 +62,15 @@ tuning on your real recordings are what make them right.
 | Background sync when you walk in (no tap) | Built in the APK. Android may delay it; set the app's battery to "Unrestricted" (`android/README.md`). |
 | Session ••• menu: Don't count this one, Delete, Change tefillah, How did it feel (1–5), Label for tuning | Built |
 
+## Phone-only and open source (2026-12-21)
+
+| Item | Status |
+|---|---|
+| App works with no server and no key: data saved on the phone (same server code, run on the phone with sql.js) | Built, tested (browser + automatic tests) |
+| Export / Import backup file | Built, tested (round trip) |
+| Optional "Back up to my server" (+ Android background-sync recordings picked up from the server) | Built, tested against a local server |
+| Repo ready to be public: history cleaned (signing key, database ID, field report), MIT license, README | Done; making it public is your click |
+
 ## 5. Learning loop — Built
 
 Words with meanings (Sefaria dictionary), quiz, weekly coach summary from real data only,

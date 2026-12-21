@@ -1256,6 +1256,44 @@ async function getRaw(request, env, id) {
 
 // ---------------------------------------------------------------- router
 
+// ---------- optional server backup of the phone's database ----------
+// PUT /api/backup  {ms, sha, bytes, counts, parts:[base64 gzip pieces]}  -> replaces the backup
+// GET /api/backup  -> the same shape (or {ok:true, backup:null})
+async function putBackup(request, env) {
+  const db = env.DB;
+  const b = await readJson(request);
+  if (!Array.isArray(b.parts) || !b.parts.length || b.parts.some((p) => typeof p !== 'string')) throw new HttpError(400, 'A backup needs its parts.');
+  if (b.parts.length > 400) throw new HttpError(400, 'That backup is too big for this server.');
+  const stmts = [db.prepare('DELETE FROM backups')];
+  b.parts.forEach((p, i) => stmts.push(db.prepare('INSERT INTO backups (part, data) VALUES (?, ?)').bind(i, p)));
+  stmts.push(db.prepare('INSERT INTO backup_info (k, ms, parts, bytes, sha, counts_json) VALUES (1, ?, ?, ?, ?, ?) ON CONFLICT(k) DO UPDATE SET ms = excluded.ms, parts = excluded.parts, bytes = excluded.bytes, sha = excluded.sha, counts_json = excluded.counts_json')
+    .bind(num(b.ms) ?? now(), b.parts.length, num(b.bytes) ?? 0, String(b.sha || ''), b.counts ? JSON.stringify(b.counts) : null));
+  await db.batch(stmts);
+  return json(request, { ok: true, ms: num(b.ms) ?? now(), parts: b.parts.length });
+}
+async function getBackup(request, env) {
+  const db = env.DB;
+  const info = await db.prepare('SELECT * FROM backup_info WHERE k = 1').first();
+  if (!info) return json(request, { ok: true, backup: null });
+  const rows = (await db.prepare('SELECT part, data FROM backups ORDER BY part').all()).results;
+  return json(request, { ok: true, backup: { ms: info.ms, sha: info.sha, bytes: info.bytes, counts: parseJson(info.counts_json), parts: rows.map((r) => r.data) } });
+}
+
+// GET /api/inbox?since=<ms>: raw pen recordings the server received (e.g. from the Android
+// background sync) after <ms>, as the same items the phone would upload, so the phone can add
+// them to its own on-phone data. At most 50 per call; "next" says where to continue.
+async function getInbox(request, env, url) {
+  const since = Number(url.searchParams.get('since')) || 0;
+  const rows = (await env.DB.prepare('SELECT * FROM raw_logs WHERE received_ms > ? ORDER BY received_ms, id LIMIT 50').bind(since).all()).results;
+  const items = rows.map((r) => ({
+    meta: parseJson(r.meta_json),
+    chunksB64: parseJson(r.chunks_json) || (r.bytes_b64 ? [r.bytes_b64] : []),
+    hello: parseJson(r.hello_json),
+    phoneNowMs: r.phone_now_ms,
+  }));
+  return json(request, { ok: true, items, next: rows.length === 50 ? rows[rows.length - 1].received_ms : null, last: rows.length ? rows[rows.length - 1].received_ms : since });
+}
+
 export async function handle(request, env, core) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -1270,7 +1308,8 @@ export async function handle(request, env, core) {
     }
     if (!path.startsWith('/api/')) throw new HttpError(404, `There is nothing at ${path}.`);
     if (!env.DB) throw new HttpError(500, 'The server has no database connected. Check the [[d1_databases]] part of wrangler.toml.');
-    await checkAuth(request, env);
+    // On the phone (web/local/backend.js) this same code runs with env.LOCAL and no key.
+    if (!env.LOCAL) await checkAuth(request, env);
 
     let seg;
     try {
@@ -1306,6 +1345,12 @@ export async function handle(request, env, core) {
         return await getLabeled(request, env, core);
       case 'GET raw/:id':
         return await getRaw(request, env, b);
+      case 'PUT backup':
+        return await putBackup(request, env);
+      case 'GET backup':
+        return await getBackup(request, env);
+      case 'GET inbox':
+        return await getInbox(request, env, url);
     }
     throw new HttpError(404, `The server doesn't know "${method} ${path}".`);
   } catch (e) {
