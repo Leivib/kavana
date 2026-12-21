@@ -21,7 +21,7 @@ penMod.SETUP_TIMING.retryPauseMs = 5;
 /** A Bluetooth link to a fake Puck. `faults` decides what gets lost. */
 function fakeLink(puck, faults = {}) {
   const lineCbs = new Set(), stateCbs = new Set();
-  let buf = '', writes = 0, dead = false;
+  let buf = '', writes = 0, dead = false, pending = '';
   const emit = (s) => setTimeout(() => { if (!dead) for (const cb of lineCbs) cb(s); }, 1);
   const ctx = puck.ctx;
   ctx.print = (s) => {
@@ -39,6 +39,8 @@ function fakeLink(puck, faults = {}) {
     onState(cb) { stateCbs.add(cb); return () => stateCbs.delete(cb); },
     async write(text) {
       if (dead) throw new Error('not connected');
+      // Ctrl-C clears a half-typed line, like the real Espruino console
+      if (text.includes('\x03')) { pending = ''; text = text.replace(/\x03/g, ''); }
       buf += text;
       let nl;
       while ((nl = buf.indexOf('\n')) >= 0) {
@@ -51,7 +53,12 @@ function fakeLink(puck, faults = {}) {
           return;
         }
         if (faults.swallow && faults.swallow(cmd)) continue; // the command never arrives
-        try { vm.runInContext(cmd, ctx); } catch (e) { emit('Uncaught ' + e.message); }
+        let full = pending ? pending + '\n' + cmd : cmd;
+        if (faults.corrupt) full = faults.corrupt(full);
+        // an unfinished line (e.g. a lost bracket) waits for "the rest", like Espruino's REPL
+        try { new vm.Script(full); } catch { pending = full; continue; }
+        pending = '';
+        try { vm.runInContext(full, ctx); } catch (e) { emit('Uncaught ' + e.message); }
       }
     },
     close() { dead = true; },
@@ -103,5 +110,18 @@ test('a setup cut off part way carries on where it stopped next time', async () 
   assert.equal(r.answered, true);
   const total = Math.ceil(puck.files.get('kvfw').length / 192);
   assert.ok(pieces < total, `resumed: sent ${pieces} of ${total} pieces`);
+  pen.disconnect();
+});
+
+test('a piece that arrives with a byte missing does not jam the retries', async () => {
+  const puck = makePuck({ capacity: 40000 });
+  let broken = 0;
+  attach(fakeLink(puck, {
+    // drop the closing bracket of the piece at 2880 once: the pen now waits for "the rest"
+    corrupt: (cmd) => (cmd.includes(',2880);print') && broken++ === 0 ? cmd.replace(',2880);print', ',2880;print') : cmd),
+  }));
+  const r = await penMod.setupPen(() => {});
+  assert.equal(broken, 2, 'the broken piece was sent once more after clearing the line');
+  assert.equal(r.answered, true);
   pen.disconnect();
 });

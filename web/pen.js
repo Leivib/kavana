@@ -98,13 +98,16 @@ export async function setupPen(onProgress = () => {}) {
   // If an earlier copy of THIS software stopped part way, we carry on where it stopped.
   const NO_SOFTWARE = 'The pen has no Kavana software right now (your recordings on it are safe). Keep the phone close and tap Set up pen again; it carries on where it stopped.';
   const P = 192;
-  const allBytes = byteStringToBytes(body);
   const crcOf = (s) => crc32(byteStringToBytes(s));
-  const st = await pen.cmd(`var S=require("Storage");S.erase(".boot0");S.erase("kav");S.erase("kavmeta");var f=S.read("kvfw"),n=-1,c=0;if(f&&f.length==${total}){n=f.indexOf(String.fromCharCode(255));if(n<0)n=${total};c=E.CRC32(f.substr(0,n));}else if(f){S.erase("kvfw");}f=undefined;print("@P"+n+","+c)`, '@P', 20000, 'a reply after clearing');
+  const st = await pen.cmd(`var S=require("Storage");S.erase(".boot0");S.erase("kav");S.erase("kavmeta");var f=S.read("kvfw"),n=-1,c=0;if(f&&f.length==${total}){n=f.indexOf(String.fromCharCode(255));if(n<0)n=${total};c=n>0?E.CRC32(S.read("kvfw",0,n)):0;}else if(f){S.erase("kvfw");}f=undefined;print("@P"+n+","+c)`, '@P', 20000, 'a reply after clearing');
   const [had, hadCrc] = st.slice(2).split(',').map(Number);
   let start = 0, exists = false;
   if (had >= 0) {
-    if ((hadCrc >>> 0) === crcOf(body.slice(0, had))) { start = Math.floor(had / P) * P; exists = true; }
+    const same = (hadCrc >>> 0) === crcOf(body.slice(0, had));
+    // carry on only from a clean break between pieces (a piece cut off half way can't be
+    // written over), or skip straight to the final check if it is all there already
+    if (same && had === total) { start = total; exists = true; }
+    else if (same && had >= P && had % P === 0) { start = had; exists = true; }
     else await pen.cmd('require("Storage").erase("kvfw");print("@X")', '@X', 8000, 'a reply after clearing');
   }
 
@@ -113,7 +116,8 @@ export async function setupPen(onProgress = () => {}) {
     const piece = body.slice(off, off + P);
     const want = crcOf(piece);
     for (let attempt = 1; attempt <= 4; attempt++) {
-      const js = !exists && off === 0
+      // piece 0 always (re)creates the file at its full size
+      const js = off === 0
         ? `require("Storage").write("kvfw",atob("${btoa(piece)}"),0,${total});print("@W0")`
         : `require("Storage").write("kvfw",atob("${btoa(piece)}"),${off});print("@W${off}")`;
       try {
@@ -122,6 +126,10 @@ export async function setupPen(onProgress = () => {}) {
         return;
       } catch (e) {
         if (!pen.connected) throw e;
+        // a command that arrived with a byte missing leaves the pen waiting for "the rest";
+        // Ctrl-C clears that half line so the check below (and any resend) really runs
+        await pen.write('\x03');
+        await sleep(300);
         // the receipt is missing: did the piece land anyway?
         try {
           const q = await pen.cmd(`var f=require("Storage").read("kvfw",${off},${piece.length});print("@Q${off},"+(f===undefined?-1:E.CRC32(f)))`, (l) => l.startsWith(`@Q${off},`), SETUP_TIMING.checkMs, 'a check');
@@ -129,7 +137,7 @@ export async function setupPen(onProgress = () => {}) {
           if (got !== -1) exists = true;
           if ((got >>> 0) === want) return; // it arrived; only the receipt was lost
         } catch { /* ask again on the next attempt */ }
-        onProgress(`A piece did not arrive; sending it again (try ${attempt + 1} of 4)…`);
+        onProgress(`A piece did not arrive; sending it again (try ${attempt + 1} of 4)…`, 0.05 + 0.85 * (off / total));
         await sleep(SETUP_TIMING.retryPauseMs);
       }
     }
@@ -145,7 +153,6 @@ export async function setupPen(onProgress = () => {}) {
   } catch (e) {
     throw new BleError(`The copy stopped part way (${e.message}). ${NO_SOFTWARE}`);
   }
-  void allBytes;
 
   onProgress('Checking the copy…', 0.92);
   const want = crc32(byteStringToBytes(body));
