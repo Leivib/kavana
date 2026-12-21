@@ -19,12 +19,16 @@ function withTimeout(p, ms, msg) {
   return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new BleError(msg)), ms); })]).finally(() => clearTimeout(t));
 }
 
-/** Web Bluetooth transport. Must be called from a tap (browser rule). */
+// The pen chosen in this visit. Reconnecting to it needs no tap (only choosing does),
+// so a dropped link during setup or sync can be picked up again by itself.
+let rememberedDevice = null;
+
+/** Web Bluetooth transport. The first time it must be called from a tap (browser rule). */
 export async function openWebPen() {
   if (!navigator.bluetooth) throw new BleError('This browser has no Bluetooth. Use Chrome on Android.');
-  let device = null;
+  let device = rememberedDevice;
   const lastId = localStorage.getItem('kv_pen_id');
-  if (lastId && navigator.bluetooth.getDevices) {
+  if (!device && lastId && navigator.bluetooth.getDevices) {
     try { device = (await navigator.bluetooth.getDevices()).find((d) => d.id === lastId) || null; } catch { /* use the chooser */ }
   }
   if (!device) {
@@ -39,6 +43,7 @@ export async function openWebPen() {
     }
   }
   localStorage.setItem('kv_pen_id', device.id);
+  rememberedDevice = device;
   const lineCbs = new Set(), stateCbs = new Set();
   const emitState = (st) => { for (const cb of stateCbs) { try { cb(st); } catch (e) { console.error(e); } } };
   let rx = null, buf = '', closed = false;

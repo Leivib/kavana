@@ -17,6 +17,7 @@ const penMod = await import('../web/pen.js');
 penMod.SETUP_TIMING.receiptMs = 150;
 penMod.SETUP_TIMING.checkMs = 150;
 penMod.SETUP_TIMING.retryPauseMs = 5;
+penMod.SETUP_TIMING.reconnectPauseMs = 5;
 
 /** A Bluetooth link to a fake Puck. `faults` decides what gets lost. */
 function fakeLink(puck, faults = {}) {
@@ -108,7 +109,7 @@ test('a setup cut off part way carries on where it stopped next time', async () 
   attach(t);
   const r = await penMod.setupPen(() => {});
   assert.equal(r.answered, true);
-  const total = Math.ceil(puck.files.get('kvfw').length / 192);
+  const total = Math.ceil(puck.files.get('kvfw').length / penMod.SETUP_TIMING.piece);
   assert.ok(pieces < total, `resumed: sent ${pieces} of ${total} pieces`);
   pen.disconnect();
 });
@@ -123,5 +124,31 @@ test('a piece that arrives with a byte missing does not jam the retries', async 
   const r = await penMod.setupPen(() => {});
   assert.equal(broken, 2, 'the broken piece was sent once more after clearing the line');
   assert.equal(r.answered, true);
+  pen.disconnect();
+});
+
+test('if Bluetooth drops part way, setup reconnects by itself and finishes in the same run', async () => {
+  const puck = makePuck({ capacity: 40000 });
+  attach(fakeLink(puck, { disconnectAfter: 40 }));
+  let reconnects = 0;
+  const realConnect = pen.connect;
+  pen.connect = async function () { if (this.t) return; reconnects++; attach(fakeLink(puck)); };
+  const msgs = [];
+  try {
+    const r = await penMod.setupPen((m) => msgs.push(m));
+    assert.equal(r.answered, true, 'the pen runs Kavana after the same tap');
+  } finally { pen.connect = realConnect; }
+  assert.equal(reconnects, 1);
+  assert.ok(msgs.some((m) => /Bluetooth dropped at \d+%\. Reconnecting/.test(m)), msgs.join(' | '));
+  pen.disconnect();
+});
+
+test('a piece is retried 3 times before setup gives up, and the pen stays safe', async () => {
+  const puck = makePuck({ capacity: 40000 });
+  let tries = 0;
+  attach(fakeLink(puck, { swallow: (cmd) => cmd.includes(',960);print') && ++tries > 0 }));
+  await assert.rejects(() => penMod.setupPen(() => {}), /pen stopped answering[\s\S]*carries on where it stopped/);
+  assert.equal(tries, 4, 'first try + 3 retries');
+  assert.equal(puck.files.has('.boot0'), false);
   pen.disconnect();
 });

@@ -9,9 +9,10 @@ import * as db from './db.js';
 import { api, configured } from './api.js';
 import { loadFirmware } from './core.js';
 
+const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** How long setup waits for each piece's receipt (tests shorten it). */
-export const SETUP_TIMING = { receiptMs: 10000, checkMs: 10000, retryPauseMs: 400 };
+export const SETUP_TIMING = { piece: 96, receiptMs: 20000, checkMs: 15000, retryPauseMs: 400, reconnects: 3, reconnectPauseMs: 2000 };
 
 // ---------- CRC-32 (ISO-HDLC, same as Espruino E.CRC32) ----------
 const CRC_TABLE = (() => {
@@ -88,34 +89,42 @@ export async function setupPen(onProgress = () => {}) {
   // from the CSV export), so it is cleared first, before measuring how much room there is.
   await pen.cmd('var S=require("Storage");try{S.open("kav","r").erase()}catch(e){};S.erase("kav");S.erase("kavmeta");print("@X")', '@X', 10000, 'a reply after clearing the old app\'s data');
   // Room check BEFORE erasing our own software, so a full pen never ends up with no software.
-  const roomJs = `var S=require("Storage");var b=S.read(".boot0"),f=S.read("kvfw");var r=S.getFree()+(b?b.length:0)+(f?f.length:0);if(r<${total + 256}){S.compact();r=S.getFree()+(b?b.length:0)+(f?f.length:0);}print("@F"+r)`;
-  const room = Number((await pen.cmd(roomJs, '@F', 20000, 'how much room it has')).slice(2));
+  const roomJs = `var S=require("Storage");var b=S.read(".boot0"),f=S.read("kvfw");var r=S.getFree()+(b?b.length:0)+(f?f.length:0);if(r<${total + 256}){S.compact();r=S.getFree()+(b?b.length:0)+(f?f.length:0);}print("@F"+r+","+E.getBattery())`;
+  const [room, bat] = (await pen.cmd(roomJs, '@F', 20000, 'how much room it has')).slice(2).split(',').map(Number);
+  if (ok(bat) && bat < 25) onProgress(`The pen's battery is low (${bat}%). If setup stops, put in a fresh CR2032.`, 0.05);
   if (!(room >= total + 256)) throw new BleError('The pen is too full to take the software. Sync it first, then try again. Nothing was changed.');
   // Safe order: first remove the start-up file, so a half-finished copy can never run.
   // The software goes into "kvfw"; only after its check number matches does ".boot0"
-  // get one line that starts it. Old-app files (kav, kavmeta) go; Kavana recordings
-  // (kvm*, kvd*) and settings (kvcfg) stay.
-  // If an earlier copy of THIS software stopped part way, we carry on where it stopped.
+  // get one line that starts it. Kavana recordings (kvm*, kvd*) and settings (kvcfg) stay.
+  // If a copy of THIS software stopped part way, we carry on where it stopped: both after
+  // a Bluetooth drop during this run (it reconnects by itself) and on the next tap.
   const NO_SOFTWARE = 'The pen has no Kavana software right now (your recordings on it are safe). Keep the phone close and tap Set up pen again; it carries on where it stopped.';
-  const P = 192;
+  const P = SETUP_TIMING.piece;
+  const RETRIES = 3;
   const crcOf = (s) => crc32(byteStringToBytes(s));
-  const st = await pen.cmd(`var S=require("Storage");S.erase(".boot0");S.erase("kav");S.erase("kavmeta");var f=S.read("kvfw"),n=-1,c=0;if(f&&f.length==${total}){n=f.indexOf(String.fromCharCode(255));if(n<0)n=${total};c=n>0?E.CRC32(S.read("kvfw",0,n)):0;}else if(f){S.erase("kvfw");}f=undefined;print("@P"+n+","+c)`, '@P', 20000, 'a reply after clearing');
-  const [had, hadCrc] = st.slice(2).split(',').map(Number);
   let start = 0, exists = false;
-  if (had >= 0) {
-    const same = (hadCrc >>> 0) === crcOf(body.slice(0, had));
-    // carry on only from a clean break between pieces (a piece cut off half way can't be
-    // written over), or skip straight to the final check if it is all there already
-    if (same && had === total) { start = total; exists = true; }
-    else if (same && had >= P && had % P === 0) { start = had; exists = true; }
-    else await pen.cmd('require("Storage").erase("kvfw");print("@X")', '@X', 8000, 'a reply after clearing');
-  }
 
-  /** Writes one piece. If its receipt goes missing, asks the pen whether it arrived and resends if not. */
+  /** Asks the pen how much of this software it already has, and where to carry on from. */
+  const probe = async () => {
+    const st = await pen.cmd(`var S=require("Storage");S.erase(".boot0");var f=S.read("kvfw"),n=-1,c=0;if(f&&f.length==${total}){n=f.indexOf(String.fromCharCode(255));if(n<0)n=${total};c=n>0?E.CRC32(S.read("kvfw",0,n)):0;}else if(f){S.erase("kvfw");}f=undefined;print("@P"+n+","+c)`, '@P', 20000, 'a reply after clearing');
+    const [had, hadCrc] = st.slice(2).split(',').map(Number);
+    start = 0; exists = false;
+    if (had >= 0) {
+      const same = (hadCrc >>> 0) === crcOf(body.slice(0, had));
+      // carry on only from a clean break between pieces (a piece cut off half way can't be
+      // written over), or skip straight to the final check if it is all there already
+      if (same && had === total) { start = total; exists = true; }
+      else if (same && had >= P && had % P === 0) { start = had; exists = true; }
+      else await pen.cmd('require("Storage").erase("kvfw");print("@X")', '@X', 8000, 'a reply after clearing');
+    }
+  };
+
+  /** Writes one piece; a missing receipt is checked, and the piece resent up to RETRIES times. */
   const writePiece = async (off) => {
     const piece = body.slice(off, off + P);
     const want = crcOf(piece);
-    for (let attempt = 1; attempt <= 4; attempt++) {
+    for (let attempt = 0; attempt <= RETRIES; attempt++) {
+      if (attempt > 0) onProgress(`A piece did not arrive; trying again (${attempt} of ${RETRIES})…`, 0.05 + 0.85 * (off / total));
       // piece 0 always (re)creates the file at its full size
       const js = off === 0
         ? `require("Storage").write("kvfw",atob("${btoa(piece)}"),0,${total});print("@W0")`
@@ -125,33 +134,50 @@ export async function setupPen(onProgress = () => {}) {
         exists = true;
         return;
       } catch (e) {
-        if (!pen.connected) throw e;
+        if (!pen.connected) throw e; // Bluetooth dropped: the caller reconnects
         // a command that arrived with a byte missing leaves the pen waiting for "the rest";
         // Ctrl-C clears that half line so the check below (and any resend) really runs
         await pen.write('\x03');
         await sleep(300);
-        // the receipt is missing: did the piece land anyway?
         try {
           const q = await pen.cmd(`var f=require("Storage").read("kvfw",${off},${piece.length});print("@Q${off},"+(f===undefined?-1:E.CRC32(f)))`, (l) => l.startsWith(`@Q${off},`), SETUP_TIMING.checkMs, 'a check');
           const got = Number(q.split(',')[1]);
           if (got !== -1) exists = true;
           if ((got >>> 0) === want) return; // it arrived; only the receipt was lost
-        } catch { /* ask again on the next attempt */ }
-        onProgress(`A piece did not arrive; sending it again (try ${attempt + 1} of 4)…`, 0.05 + 0.85 * (off / total));
+        } catch (e2) { if (!pen.connected) throw e2; }
         await sleep(SETUP_TIMING.retryPauseMs);
       }
     }
     throw new BleError(`The pen stopped answering.${pen.lastPenError() ? ` It said: "${pen.lastPenError()}".` : ''}`);
   };
 
-  try {
-    for (let off = start; off < total; off += P) {
-      await writePiece(off);
-      const done = Math.min(total, off + P);
-      onProgress(`Copying to the pen… ${Math.round((done / total) * 100)}%`, 0.05 + 0.85 * (done / total));
+  const batteryNote = () => (ok(bat) && bat < 40 ? ` The pen's battery reads ${bat}%. A weak coin battery can make the pen restart while it saves; a fresh CR2032 usually fixes this.` : '');
+  await probe();
+  let drops = 0;
+  for (;;) {
+    try {
+      for (let off = start; off < total; off += P) {
+        await writePiece(off);
+        start = off + P;
+        const done = Math.min(total, off + P);
+        onProgress(`Copying to the pen… ${Math.round((done / total) * 100)}%`, 0.05 + 0.85 * (done / total));
+      }
+      break;
+    } catch (e) {
+      if (pen.connected || drops >= SETUP_TIMING.reconnects) {
+        throw new BleError(`The copy stopped part way (${e.message})${drops ? ` after the Bluetooth link dropped ${drops} time${drops > 1 ? 's' : ''}` : ''}.${batteryNote()} ${NO_SOFTWARE}`);
+      }
+      drops++;
+      const pct = Math.round((Math.min(start, total) / total) * 100);
+      onProgress(`Bluetooth dropped at ${pct}%. Reconnecting (${drops} of ${SETUP_TIMING.reconnects})…`, 0.05 + 0.85 * (start / total));
+      await sleep(SETUP_TIMING.reconnectPauseMs);
+      try {
+        await pen.connect();
+        await pen.write('\x03');
+        await sleep(500);
+        await probe(); // the pen may have restarted: ask again where to carry on
+      } catch { /* counted as a drop; the loop tries again or gives up */ }
     }
-  } catch (e) {
-    throw new BleError(`The copy stopped part way (${e.message}). ${NO_SOFTWARE}`);
   }
 
   onProgress('Checking the copy…', 0.92);
