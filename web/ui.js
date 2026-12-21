@@ -115,7 +115,8 @@ export function timeRange(a, b) {
 export function hm(minutes) {
   if (!ok(minutes)) return '–';
   const m = Math.round(minutes);
-  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  // "5 min", "1 h 05": "0:05" read like five seconds
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 }
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

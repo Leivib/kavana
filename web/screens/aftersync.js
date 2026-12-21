@@ -17,7 +17,7 @@ let answers = {};
 let forSync = null;
 
 function countsHtml(c) {
-  if (!c) return '<p class="hint">The counts show up once your Kavana server has looked at this recording.</p>';
+  if (!c) return '';
   const part = (n, label) => (ok(n) ? `<b style="color:var(--text)">${n}</b> ${label}` : null);
   const tapLine = [part(c.spikes, 'sharp taps seen'), part(c.taps, 'taps accepted'), part(c.marks, c.marks === 1 ? 'mark' : 'marks')].filter(Boolean).join(' → ');
   const lineBits = [part(c.seen, 'seen'), part(c.rejected, 'not counted'), part(c.lines, 'counted')].filter(Boolean).join(', ');

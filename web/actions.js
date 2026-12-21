@@ -29,7 +29,7 @@ function summariesFromSessions(sessions) {
   return sessions.map((s) => ({
     sessionId: String(s.id),
     label: `${TNAME[String(s.tefillah).toLowerCase()] || 'Recording'}${ok(s.startMs) ? ' · ' + timeRange(s.startMs, s.endMs) : ''}`,
-    counts: syncCounts(s.detected),
+    counts: syncCounts(s.detected || s.detect), // the phone's answer keeps the raw counts in s.detect
   }));
 }
 
