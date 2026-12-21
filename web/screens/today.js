@@ -127,6 +127,18 @@ export function render(params, q) {
 
   const st = streak();
   const setup = !store.demo && !configured();
+  const firstDay = !store.demo && !(store.state.sessions || []).length;
+  const penReady = !!(p.fw || p.setupMs);
+  const calibrated = !!(store.state.calibration || store.state.settings?.params?.source === 'calibrated');
+  const stepsHtml = firstDay ? (() => {
+    const steps = [
+      { done: penReady, t: 'Set up your pen', s: 'Settings → Set up pen. Keep it next to the phone for 30 seconds.', href: '#/settings' },
+      { done: calibrated, t: 'Teach it your hand', s: 'Point along 10 lines, hold still, double tap twice. 2 minutes.', href: '#/calibrate' },
+      { done: false, t: 'Daven, then tap Sync', s: 'It starts by itself after about 20 seconds of pointing.', act: 'sync' },
+    ];
+    const nextI = steps.findIndex((x) => !x.done);
+    return `<div class="card m16 pad" style="margin-top:22px;padding:16px 18px 10px"><h3 style="font-size:18px;font-weight:800;margin:0">Welcome to Kavana</h3><p style="font-size:14px;line-height:1.45;color:var(--body);margin:6px 0 0">Three steps and your davening shows up here, every day.</p><div class="steps">${steps.map((x, i) => { const cls = x.done ? 'done' : i === nextI ? 'next' : ''; const inner = `<span class="num">${x.done ? '✓' : i + 1}</span><div style="flex:1;min-width:0"><div class="t">${x.t}</div>${x.done ? '' : `<div class="s">${x.s}</div>`}</div>${x.done ? '' : icon.right()}`; return x.act ? `<button class="step ${cls}" data-act="${x.act}" style="text-align:left;width:100%">${inner}</button>` : `<a class="step ${cls}" href="${x.href}">${inner}</a>`; }).join('')}</div></div>`;
+  })() : '';
 
   const rows = list.map(sessionRow);
   if (upNext && !byTef[upNext.tef]) {
@@ -138,7 +150,7 @@ export function render(params, q) {
 
   const html = `<div class="screen">
 <div class="topbar">
-  <a class="avatar" href="#/settings" aria-label="Settings"><span>${localStorage.getItem('kv_name') ? esc(localStorage.getItem('kv_name').trim()[0].toUpperCase()) : icon.gear()}</span></a>
+  <a class="avatar" href="#/settings" aria-label="Settings"><span>${localStorage.getItem('kv_name') ? esc(localStorage.getItem('kv_name').trim()[0].toUpperCase()) : icon.cog()}</span></a>
   <div class="picker">
     <a class="arrow" href="#/today?d=${addDays(k, -1)}" aria-label="Previous day">${icon.left()}</a>
     <div class="cap pill">${isToday ? 'Today' : k === addDays(todayKey, -1) ? 'Yesterday' : esc(dayLabel(k))}</div>
@@ -152,20 +164,21 @@ ${store.error && !store.demo ? `<div class="hint" style="text-align:center;margi
 <div class="rings">${TEFILLOS.map((t) => ringCell(t, byTef[t], upNext?.tef === t ? upNext : null)).join('')}</div>
 ${setup ? `<div class="card m16 coach"><div style="flex:1"><h3>One step to finish</h3><p>Type your personal key in Settings once, so your davening is saved and shows up here.</p>
 <a class="btn primary small" href="#/settings" style="margin-top:12px">Open Settings</a></div></div>` : ''}
+${stepsHtml}
 ${!setup && coachMsg ? `<div class="card m16 coach">
 <div style="flex:1;min-width:0">${coachMsg.title ? `<h3>${esc(coachMsg.title)}</h3>` : ''}<p${coachMsg.title ? '' : ' style="margin-top:0"'}>${esc(coachMsg.text)}</p></div>
 ${unconfirmed ? `<a class="checkbtn" href="#/marks?d=${k}" aria-label="${unconfirmed} marks to check">${icon.check()}<span>${unconfirmed}</span></a>` : ''}
 </div>` : ''}
 ${!setup && !coachMsg && unconfirmed ? `<a class="card m16 coach" href="#/marks?d=${k}"><div style="flex:1"><h3>${unconfirmed} mark${unconfirmed > 1 ? 's' : ''} to check</h3><p>Tell the app where you were when you double-tapped.</p></div>${icon.right()}</a>` : ''}
-<div class="m16 grid2" style="margin-top:12px">
+${firstDay ? '' : `<div class="m16 grid2" style="margin-top:12px">
   <div class="card pad"><div class="cap muted">Streak</div>
   <div class="row" style="gap:8px;margin-top:8px">${st > 0 ? `<span class="bignum">${st}</span><span style="font-size:13px;font-weight:700;color:var(--green)">day${st > 1 ? 's' : ''} in a row</span>` : `<span class="bignum faint">–</span><span style="font-size:13px;font-weight:700;color:var(--muted)">not yet</span>`}</div></div>
   <a class="card pad" href="#/words" style="color:var(--text)"><div class="cap muted spread" style="gap:4px;white-space:nowrap">Words to learn${icon.chev()}</div>
   <div class="row" style="gap:8px;margin-top:8px">${words.length ? `<span class="bignum blue">${wordsWeek || words.length}</span><span style="font-size:13px;font-weight:700;color:var(--muted)">${wordsWeek ? 'this week' : 'saved'}</span>` : `<span class="bignum faint">–</span><span style="font-size:13px;font-weight:700;color:var(--muted)">none yet</span>`}</div></a>
-</div>
+</div>`}
 ${list.map(suspectCard).join('')}
-<div class="section-head"><h2>My Day</h2><div class="cap muted">${esc(dayLabel(k))}</div></div>
-<div class="card m16 daylist">${rows.length ? rows.join('') : `<div class="empty-line">${isToday ? 'Nothing recorded yet today.' : 'Nothing recorded this day.'}</div>`}</div>
+${firstDay ? '' : `<div class="section-head"><h2>My Day</h2><div class="cap muted">${esc(dayLabel(k))}</div></div>
+<div class="card m16 daylist">${rows.length ? rows.join('') : `<div class="empty-line">${isToday ? 'Nothing recorded yet today.' : 'Nothing recorded this day.'}</div>`}</div>`}
 </div>
 ${navBar('today')}
 </div>`;
@@ -173,7 +186,7 @@ ${navBar('today')}
   return {
     html,
     mount(root) {
-      root.querySelector('[data-act="sync"]').addEventListener('click', () => runSync());
+      root.querySelectorAll('[data-act="sync"]').forEach((b) => b.addEventListener('click', () => runSync()));
       root.querySelectorAll('[data-exclude]').forEach((b) => b.addEventListener('click', async () => {
         b.disabled = true;
         try { await patchSession(b.dataset.exclude, { excluded: true }); toast("This one won't count in your scores."); } catch (e) { toast(e.message, 5000); b.disabled = false; }

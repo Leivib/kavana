@@ -14,7 +14,7 @@ const root = join(fileURLToPath(import.meta.url), '..', '..');
 const web = join(root, 'web');
 const env = { DB: new FakeD1(), KAVANA_KEY: process.env.KAVANA_KEY || 'local-test-key' };
 const port = Number(process.env.PORT || 8790);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.sql': 'text/plain' };
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);

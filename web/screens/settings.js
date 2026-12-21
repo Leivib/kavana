@@ -88,6 +88,13 @@ ${isNativeApp() ? `<div class="listrow" style="margin-top:6px"><div style="flex:
 </div>
 
 <div class="card pad" style="margin-top:12px">
+<div class="cap">Look</div>
+<div class="seg" style="grid-template-columns:repeat(3,1fr);margin-top:10px" role="group" aria-label="Look">
+${['auto', 'dark', 'light'].map((t) => `<button data-theme-pick="${t}" aria-pressed="${(localStorage.getItem('kv_theme') || 'auto') === t}">${t === 'auto' ? 'Like my phone' : t === 'dark' ? 'Dark' : 'Light'}</button>`).join('')}
+</div>
+</div>
+
+<div class="card pad" style="margin-top:12px">
 <div class="cap">Where you start</div>
 <p class="hint">The app uses this to guess where you were when you marked a word.</p>
 ${TEFILLOS.map((t) => {
@@ -180,6 +187,11 @@ ${TEFILLOS.map((t) => {
       });
 
       $('sync').addEventListener('click', () => runSync());
+
+      root.querySelectorAll('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => {
+        window.kvSetTheme?.(b.dataset.themePick);
+        root.querySelectorAll('[data-theme-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      }));
 
       if (isNativeApp()) {
         import('../gen/ble-capacitor.js').then(async ({ KavanaBle }) => {

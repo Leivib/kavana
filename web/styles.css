@@ -23,33 +23,34 @@
   --cell-on: #0E1216;
   --danger: #F2765F;
   --sheet-shade: rgba(0, 0, 0, .55);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset;
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    color-scheme: light;
-    --bg: linear-gradient(180deg, #EEF2F5 0%, #E6EBEF 100%);
-    --bg-flat: #E6EBEF;
-    --card: #FAFBFC;
-    --inset: #EEF2F5;
-    --border: #D7DEE4;
-    --bar: #F4F6F8;
-    --track: #DCE3E9;
-    --text: #11171C;
-    --body: #34404A;
-    --muted: #5D6A75;
-    --faint: #9AA6B0;
-    --green: #14A653;
-    --gtext: #0E7F3E;
-    --blue: #1E7DCB;
-    --orange: #C27800;
-    --on-color: #FFFFFF;
-    --cell-green: #5CCB86;
-    --cell-yellow: #F2CF5B;
-    --cell-red: #F09A86;
-    --cell-on: #11171C;
-    --danger: #C0392B;
-    --sheet-shade: rgba(17, 23, 28, .35);
-  }
+/* light: same palette as the design, with a little depth so cards stand off the page */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: linear-gradient(180deg, #F3F6F9 0%, #EAEFF3 45%, #E2E8ED 100%);
+  --bg-flat: #E6EBEF;
+  --card: #FFFFFF;
+  --inset: #F0F3F6;
+  --border: #DCE3E9;
+  --bar: #F7F9FA;
+  --track: #DAE1E7;
+  --text: #0E1419;
+  --body: #2E3A44;
+  --muted: #5A6772;
+  --faint: #95A1AB;
+  --green: #14A653;
+  --gtext: #0E7F3E;
+  --blue: #1E7DCB;
+  --orange: #C27800;
+  --on-color: #FFFFFF;
+  --cell-green: #5CCB86;
+  --cell-yellow: #F2CF5B;
+  --cell-red: #F09A86;
+  --cell-on: #11171C;
+  --danger: #C0392B;
+  --sheet-shade: rgba(17, 23, 28, .35);
+  --card-shadow: 0 1px 2px rgba(16, 24, 32, .05), 0 6px 18px rgba(16, 24, 32, .06);
 }
 
 * { box-sizing: border-box; }
@@ -104,18 +105,18 @@ input, select, textarea { font: inherit; color: var(--text); }
   width: 44px; height: 44px; margin: -4px; display: flex; align-items: center; justify-content: center;
 }
 .avatar > span {
-  width: 36px; height: 36px; border-radius: 50%; background: var(--card); border: 1px solid var(--border);
+  width: 36px; height: 36px; border-radius: 50%; background: var(--card); border: 1px solid var(--border); box-shadow: var(--card-shadow);
   display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px;
 }
 .picker { display: flex; align-items: center; gap: 0; }
-.picker .pill { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 8px 16px; white-space: nowrap; }
+.picker .pill { background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 8px 16px; white-space: nowrap; box-shadow: var(--card-shadow); }
 .picker .arrow { width: 34px; height: 44px; display: flex; align-items: center; justify-content: center; }
 .penstat { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); min-height: 44px; min-width: 44px; justify-content: flex-end; }
 .title-center { text-align: center; }
 .brand { text-align: center; margin-top: 16px; letter-spacing: .42em; font-size: 13px; font-weight: 700; color: var(--text); }
 
 /* ---------- cards ---------- */
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--card-shadow); }
 .m16 { margin-left: 16px; margin-right: 16px; }
 .pad { padding: 14px 16px; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -244,3 +245,14 @@ a.c { min-height: 34px; }
 .stepdots i { width: 6px; height: 6px; border-radius: 3px; background: var(--faint); }
 .stepdots i.on { background: var(--text); width: 18px; }
 .counter { font-size: 64px; font-weight: 800; letter-spacing: -.03em; text-align: center; line-height: 1; }
+
+/* get started (first day) */
+.steps { margin-top: 12px; display: flex; flex-direction: column; gap: 2px; }
+.step { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; color: var(--text); }
+.step + .step { border-top: 1px solid var(--border); }
+.step .num { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--faint); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: var(--muted); flex-shrink: 0; }
+.step.done .num { background: var(--green); border-color: var(--green); color: var(--on-color); }
+.step.next .num { border-color: var(--blue); color: var(--blue); }
+.step .t { font-weight: 800; font-size: 15px; }
+.step.done .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+.step .s { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 2px; }

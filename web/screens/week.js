@@ -89,7 +89,8 @@ export function render(params, q) {
         return `<div class="imp" role="img" aria-label="${esc(f.label)}: ${d >= 0 ? 'plus' : 'minus'} ${Math.abs(d)} percent (${f.yes} yes, ${f.no} no)"><div class="spread"><span class="cap" style="font-size:10px">${esc(f.label)}</span><span style="font-size:13px;font-weight:800;color:${good ? 'var(--gtext)' : 'var(--orange)'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</span></div>
 <div class="bar"><div style="${good ? 'left' : 'right'}:50%;width:${w}%;background:${good ? 'var(--green)' : 'var(--orange)'}"></div></div></div>`;
       }).join('')}</div>`
-    : `<p class="hint" style="margin:8px 2px 2px">Answer the 3 questions after each sync to see this.</p>`;
+    : `<p class="hint" style="margin:6px 2px 10px">After each sync you answer 3 quick questions. After a few davenings you'll see which ones help.</p>
+<div style="display:flex;flex-direction:column;gap:6px">${['Davened with a minyan', 'In bed before 11', 'Phone before davening'].map((l) => `<div class="imp"><div class="spread"><span class="cap" style="font-size:10px;color:var(--muted)">${l}</span><span style="font-size:13px;font-weight:800;color:var(--faint)">–</span></div><div class="bar"></div></div>`).join('')}</div>`;
 
   const html = `<div class="screen">
 <div class="topbar" style="justify-content:center">
@@ -103,7 +104,7 @@ export function render(params, q) {
 <div class="card m16" style="margin-top:18px;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;min-height:106px">
 <div>
 <div class="cap muted">Weekly kavana</div>
-${ok(avg) ? `<div style="font-size:46px;font-weight:800;letter-spacing:-0.03em;line-height:1.1">${Math.round(avg)}<span style="font-size:20px">%</span></div>` : `<div style="font-size:46px;font-weight:800;line-height:1.1;color:var(--faint)">–</div>`}
+${ok(avg) ? `<div style="font-size:46px;font-weight:800;letter-spacing:-0.03em;line-height:1.1">${Math.round(avg)}<span style="font-size:20px">%</span></div>` : `<div style="font-size:17px;font-weight:800;line-height:1.3;margin-top:8px">${isThis ? 'Your week starts with your first davening' : 'Nothing recorded this week'}</div><div style="font-size:13px;font-weight:600;color:var(--muted);margin-top:4px;max-width:230px">${isThis ? 'Your weekly score and trend appear here.' : 'Use the arrows to see other weeks.'}</div>`}
 ${ok(delta) ? `<div style="font-size:12px;font-weight:800;color:${delta >= 0 ? 'var(--gtext)' : 'var(--orange)'}">${delta === 0 ? 'Same as last week' : `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)} vs last week`}</div>` : ''}
 </div>
 ${spark}
