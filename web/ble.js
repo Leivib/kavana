@@ -42,6 +42,9 @@ export async function openWebPen() {
   const lineCbs = new Set(), stateCbs = new Set();
   const emitState = (st) => { for (const cb of stateCbs) { try { cb(st); } catch (e) { console.error(e); } } };
   let rx = null, buf = '', closed = false;
+  // Espruino flow control: the pen sends XOFF (19) when its input buffer is filling up
+  // (for example while it writes to flash) and XON (17) when it can take more.
+  let paused = false, resume = null;
   device.addEventListener('gattserverdisconnected', () => { rx = null; emitState('disconnected'); });
   try {
     emitState('connecting');
@@ -51,7 +54,12 @@ export async function openWebPen() {
     const tx = await svc.getCharacteristic(NUS_TX);
     tx.addEventListener('characteristicvaluechanged', (ev) => {
       const dv = ev.target.value;
-      for (let i = 0; i < dv.byteLength; i++) buf += String.fromCharCode(dv.getUint8(i));
+      for (let i = 0; i < dv.byteLength; i++) {
+        const b = dv.getUint8(i);
+        if (b === 19) { paused = true; continue; }
+        if (b === 17) { paused = false; if (resume) { resume(); resume = null; } continue; }
+        buf += String.fromCharCode(b);
+      }
       let nl;
       while ((nl = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, nl);
@@ -78,10 +86,16 @@ export async function openWebPen() {
         if (closed || !rx) throw new BleError('The pen is not connected.');
         const bytes = new Uint8Array(text.length);
         for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff;
-        const fast = typeof rx.writeValueWithoutResponse === 'function';
+        // with response: each packet is confirmed delivered before the next goes out
+        const safe = typeof rx.writeValueWithResponse === 'function';
         for (let i = 0; i < bytes.length; i += 20) {
+          if (paused) {
+            // wait for XON, but never forever (the pen may have missed sending it)
+            await Promise.race([new Promise((r) => { resume = r; }), new Promise((r) => setTimeout(r, 3000))]);
+            paused = false;
+          }
           const piece = bytes.slice(i, i + 20);
-          if (fast) await rx.writeValueWithoutResponse(piece); else await rx.writeValue(piece);
+          if (safe) await rx.writeValueWithResponse(piece); else await rx.writeValue(piece);
         }
       });
       chain = job.catch(() => {});
@@ -114,6 +128,13 @@ export class Pen {
     this.waiters = [];
     this.listeners = new Set();
     this.log = [];
+    this.other = []; // non-"@" lines (e.g. an "Uncaught ..." error from the pen)
+  }
+
+  /** The last error the pen printed, if any (to show instead of a vague timeout). */
+  lastPenError() {
+    for (let i = this.other.length - 1; i >= 0; i--) if (/error|uncaught|out of memory|not enough|full/i.test(this.other[i])) return this.other[i];
+    return null;
   }
 
   get connected() { return !!this.t; }
@@ -129,6 +150,7 @@ export class Pen {
       t.onLine((raw) => {
         const line = String(raw).replace(/\r/g, '').replace(/^[>\s]+/, ''); // drop an Espruino prompt in front
         if (line.startsWith('@')) this._line(line);
+        else if (line.trim()) { this.other.push(line.trim().slice(0, 200)); if (this.other.length > 20) this.other.shift(); }
       }),
       t.onState((st) => { if (st === 'disconnected') this._onDisconnect(); }),
     ];

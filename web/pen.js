@@ -10,6 +10,8 @@ import { api, configured } from './api.js';
 import { loadFirmware } from './core.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** How long setup waits for each piece's receipt (tests shorten it). */
+export const SETUP_TIMING = { receiptMs: 10000, checkMs: 10000, retryPauseMs: 400 };
 
 // ---------- CRC-32 (ISO-HDLC, same as Espruino E.CRC32) ----------
 const CRC_TABLE = (() => {
@@ -93,23 +95,57 @@ export async function setupPen(onProgress = () => {}) {
   // The software goes into "kvfw"; only after its check number matches does ".boot0"
   // get one line that starts it. Old-app files (kav, kavmeta) go; Kavana recordings
   // (kvm*, kvd*) and settings (kvcfg) stay.
-  await pen.cmd('var S=require("Storage");S.erase(".boot0");S.erase("kvfw");S.erase("kav");S.erase("kavmeta");print("@X")', '@X', 8000, 'a reply after clearing');
-  const NO_SOFTWARE = 'The pen has no Kavana software right now (your recordings on it are safe). Keep the phone close and tap Set up pen again.';
+  // If an earlier copy of THIS software stopped part way, we carry on where it stopped.
+  const NO_SOFTWARE = 'The pen has no Kavana software right now (your recordings on it are safe). Keep the phone close and tap Set up pen again; it carries on where it stopped.';
+  const P = 192;
+  const allBytes = byteStringToBytes(body);
+  const crcOf = (s) => crc32(byteStringToBytes(s));
+  const st = await pen.cmd(`var S=require("Storage");S.erase(".boot0");S.erase("kav");S.erase("kavmeta");var f=S.read("kvfw"),n=-1,c=0;if(f&&f.length==${total}){n=f.indexOf(String.fromCharCode(255));if(n<0)n=${total};c=E.CRC32(f.substr(0,n));}else if(f){S.erase("kvfw");}f=undefined;print("@P"+n+","+c)`, '@P', 20000, 'a reply after clearing');
+  const [had, hadCrc] = st.slice(2).split(',').map(Number);
+  let start = 0, exists = false;
+  if (had >= 0) {
+    if ((hadCrc >>> 0) === crcOf(body.slice(0, had))) { start = Math.floor(had / P) * P; exists = true; }
+    else await pen.cmd('require("Storage").erase("kvfw");print("@X")', '@X', 8000, 'a reply after clearing');
+  }
+
+  /** Writes one piece. If its receipt goes missing, asks the pen whether it arrived and resends if not. */
+  const writePiece = async (off) => {
+    const piece = body.slice(off, off + P);
+    const want = crcOf(piece);
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      const js = !exists && off === 0
+        ? `require("Storage").write("kvfw",atob("${btoa(piece)}"),0,${total});print("@W0")`
+        : `require("Storage").write("kvfw",atob("${btoa(piece)}"),${off});print("@W${off}")`;
+      try {
+        await pen.cmd(js, (l) => l === `@W${off}`, SETUP_TIMING.receiptMs, 'a write receipt');
+        exists = true;
+        return;
+      } catch (e) {
+        if (!pen.connected) throw e;
+        // the receipt is missing: did the piece land anyway?
+        try {
+          const q = await pen.cmd(`var f=require("Storage").read("kvfw",${off},${piece.length});print("@Q${off},"+(f===undefined?-1:E.CRC32(f)))`, (l) => l.startsWith(`@Q${off},`), SETUP_TIMING.checkMs, 'a check');
+          const got = Number(q.split(',')[1]);
+          if (got !== -1) exists = true;
+          if ((got >>> 0) === want) return; // it arrived; only the receipt was lost
+        } catch { /* ask again on the next attempt */ }
+        onProgress(`A piece did not arrive; sending it again (try ${attempt + 1} of 4)…`);
+        await sleep(SETUP_TIMING.retryPauseMs);
+      }
+    }
+    throw new BleError(`The pen stopped answering.${pen.lastPenError() ? ` It said: "${pen.lastPenError()}".` : ''}`);
+  };
 
   try {
-    for (let off = 0; off < total; off += 192) {
-      const piece = body.slice(off, off + 192);
-      const b64 = btoa(piece);
-      const js = off === 0
-        ? `require("Storage").write("kvfw",atob("${b64}"),0,${total});print("@W0")`
-        : `require("Storage").write("kvfw",atob("${b64}"),${off});print("@W${off}")`;
-      const want = `@W${off}`;
-      await pen.cmd(js, (l) => l === want, 8000, 'a write receipt');
-      onProgress(`Copying to the pen… ${Math.round(((off + piece.length) / total) * 100)}%`, 0.05 + 0.85 * ((off + piece.length) / total));
+    for (let off = start; off < total; off += P) {
+      await writePiece(off);
+      const done = Math.min(total, off + P);
+      onProgress(`Copying to the pen… ${Math.round((done / total) * 100)}%`, 0.05 + 0.85 * (done / total));
     }
   } catch (e) {
     throw new BleError(`The copy stopped part way (${e.message}). ${NO_SOFTWARE}`);
   }
+  void allBytes;
 
   onProgress('Checking the copy…', 0.92);
   const want = crc32(byteStringToBytes(body));

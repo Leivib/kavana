@@ -24,7 +24,7 @@ export function makePuck({ flash = null, capacity = 40000 } = {}) {
   const used = () => { let n = 0; for (const [k, v] of files) n += v.length + 32 + k.length; return n; };
 
   const Storage = {
-    read(name) { const f = files.get(name); return f ? toStr(f) : undefined; },
+    read(name, off, len) { const f = files.get(name); if (!f) return undefined; const s = toStr(f); return off === undefined ? s : s.substr(off, len === undefined ? undefined : len); },
     readJSON(name) { const f = files.get(name); if (!f) return undefined; try { return JSON.parse(toStr(f)); } catch { return undefined; } },
     writeJSON(name, obj) {
       const b = toBytes(JSON.stringify(obj));
