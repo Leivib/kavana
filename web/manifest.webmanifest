@@ -2,7 +2,7 @@
   "name": "Kavana",
   "short_name": "Kavana",
   "description": "See how you davened, day over day.",
-  "start_url": "./",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -40,5 +40,5 @@
       "purpose": "any"
     }
   ],
-  "id": "./"
+  "id": "./index.html"
 }

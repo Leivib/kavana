@@ -188,6 +188,7 @@ ${TEFILLOS.map((t) => {
 
       // this screen stays put during a sync or setup, so refresh the pen rows when they finish
       const showPen = () => {
+        if (!root.isConnected || !$('pBat')) return; // the screen was left (e.g. to the sync summary)
         const q = pen();
         $('pBat').textContent = ok(q.bat) ? q.bat + '%' : '–';
         $('pRoom').textContent = storageText(q);
@@ -257,12 +258,14 @@ ${TEFILLOS.map((t) => {
         btn.disabled = true;
         $('setupBox').hidden = false;
         try {
-          const r = await setupPen((msg, frac) => { $('setupMsg').textContent = msg; if (Number.isFinite(frac)) $('bar').style.width = `${Math.round(frac * 100)}%`; });
+          // the copy keeps going even if he leaves this screen: only write to it while it is shown
+          const say = (msg) => { const el = $('setupMsg'); if (el && root.isConnected) el.textContent = msg; };
+          const r = await setupPen((msg, frac) => { say(msg); const bar = $('bar'); if (bar && root.isConnected && Number.isFinite(frac)) bar.style.width = `${Math.round(frac * 100)}%`; });
           showPen();
           toast(r.answered ? `Pen is set up (version ${r.version}).` : 'Copied to the pen. Press its button, then Sync.');
         } catch (e) {
-          $('setupMsg').textContent = e.message;
-          toast(e.message, 6000);
+          const el = $('setupMsg'); if (el && root.isConnected) el.textContent = e.message;
+          toast(e.message, 8000);
         } finally {
           btn.disabled = false;
         }
