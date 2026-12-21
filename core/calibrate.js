@@ -50,7 +50,7 @@ export function calibrate(samples, phases, { expectLines = 10, expectMarks = 2 }
   if (ST.length >= 26) {
     const stillE = runFeaturesFn(ST, loose).seconds.map((s) => KVdec(s.e));
     stillJerk = Math.max(20, Math.round((quantile(stillE, 0.9) || 20) * 2));
-  } else notes.push('The hold-still part was very short, so stillness keeps its starting value.');
+  } else notes.push('The hold-still part was very short, so stillness goes back to its starting value.');
 
   // 2) line returns: the biggest sweeps in the lines part are your returns
   const lines = runFeaturesFn(L, loose);
@@ -67,13 +67,13 @@ export function calibrate(samples, phases, { expectLines = 10, expectMarks = 2 }
     const rt = top.map((s) => s.t).sort((a, b) => a - b);
     quickest = rt.length > 1 ? Math.min(...rt.slice(1).map((t, i) => t - rt[i])) : null;
     if (top.length < expectLines - 1) notes.push(`It felt ${top.length} line returns; that is enough to set your line setting.`);
-  } else notes.push('Too few line returns were felt, so line counting keeps its starting setting.');
+  } else notes.push('Too few line returns were felt, so line counting goes back to its starting setting.');
 
   // 3) taps: the biggest spikes in the tap part. Normal taps count: a softer gate, and one
   //    double tap is enough.
   const lineJerks = lines.seconds.map((s) => KVdec(s.pk));
   const readingPeak = quantile(lineJerks, 0.95) || 0;
-  let tap = null, minTap = null, tapGaps = [];
+  let tap = null, minTap = null, tapGaps = [], clearTaps = false;
   if (TP.length >= 13) {
     const taps = runFeaturesFn(TP, { ...loose, spikeGate: 150 });
     const spikes = taps.events.filter((e) => e.kind === KIND.SPIKE).map((e) => ({ mag: KVdec(e.a), pre: KVdec(e.b), t: e.t }));
@@ -81,16 +81,17 @@ export function calibrate(samples, phases, { expectLines = 10, expectMarks = 2 }
     if (topTaps.length >= 2) {
       minTap = Math.min(...topTaps.map((s) => s.mag));
       // just under your softest tap; above normal pointing when the taps allow it
-      let minMag = Math.round(0.6 * minTap);
-      if (readingPeak * 1.1 < 0.9 * minTap) minMag = Math.round(Math.max(minMag, readingPeak * 1.1));
+      let minMag = Math.round(Math.max(0.6 * minTap, (stillJerk || 160) * 2)); // two faint bumps can't set it
+      clearTaps = readingPeak * 1.1 < 0.9 * minTap;
+      if (clearTaps) minMag = Math.round(Math.max(minMag, readingPeak * 1.1));
       else notes.push('Your taps were about as strong as normal pointing, so a mark may sometimes be missed or counted by mistake. That gets tuned later from real davening.');
       const tapTimes = topTaps.map((s) => s.t).sort((a, b) => a - b);
       for (let i = 0; i + 1 < tapTimes.length; i += 2) tapGaps.push(tapTimes[i + 1] - tapTimes[i]);
       const maxPre = Math.round(Math.max((stillJerk || 160) * 2, quantile(topTaps.map((s) => s.pre), 1) * 1.5));
       tap = { minMag, maxPre };
       if (topTaps.length < expectMarks * 2) notes.push(`It felt ${topTaps.length} taps; that is enough to set your tap setting.`);
-    } else notes.push('No clear taps were felt, so taps keep their starting setting.');
-  } else notes.push('The tap part was very short, so taps keep their starting setting.');
+    } else notes.push('No clear taps were felt, so taps go back to their starting setting.');
+  } else notes.push('The tap part was very short, so taps go back to their starting setting.');
 
   if (!line && !tap && stillJerk == null) return { ok: false, problems: notes };
 
@@ -103,7 +104,9 @@ export function calibrate(samples, phases, { expectLines = 10, expectMarks = 2 }
   if (line) params.line = line;
   const feat = { axis: axis.map((x) => Math.round(x * 1000) / 1000) };
   if (stillJerk != null) feat.stillJerk = stillJerk;
-  if (tap) feat.spikeGate = Math.round(Math.min(tap.minMag * 0.5, 1200));
+  // only make the pen more sensitive when taps were clearly sharper than pointing; otherwise
+  // pointing jolts would fill the pen's per-minute room for possible taps and push real ones out
+  if (tap && clearTaps) feat.spikeGate = Math.round(Math.max(Math.min(tap.minMag * 0.5, 1200), readingPeak, 600));
   if (line) feat.sweepGate = Math.round(line.minPeak * 0.5);
   const pen = { feat, auto: { posture: g.map((x) => Math.round(1000 * x / gn) / 1000), idleMove: Math.max(30, stillJerk || 120) } };
   const plain = [];
