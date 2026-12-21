@@ -414,7 +414,8 @@ async function rebuild(env, core, logs, ctx) {
     };
     const coreTef = b.timeUnknown ? null : canonTefillah(core, s.tefillah) ?? null;
     const tefillah = userTef ? userTef.tefillah : coreTef;
-    const excluded = all.some((r) => r.excluded) ? 1 : 0;
+    // a NEW recording that looks wrong is not scored until the user says it was real davening
+    const excluded = all.length ? (all.some((r) => r.excluded) ? 1 : 0) : (s.suspect ? 1 : 0);
     const deleted = all.length && all.every((r) => r.deleted) ? 1 : 0;
     const feeling = pick('feeling');
 

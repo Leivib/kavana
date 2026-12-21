@@ -68,7 +68,7 @@ function ringCell(tef, s, upNext) {
   } else if (!s && upNext) {
     inner = `<div class="in"><span style="font-size:13px;font-weight:700;color:var(--muted)">Up next</span>${upNext.time ? `<span style="font-size:15px;font-weight:800;margin-top:2px">${esc(upNext.time)}</span>` : ''}</div>`;
   } else {
-    inner = `<div class="in" style="font-size:22px;font-weight:800;color:var(--faint)">–</div>`;
+    inner = s && s.excluded ? `<div class="in"><span style="font-size:13px;font-weight:700;color:var(--muted)">Not scored</span></div>` : `<div class="in" style="font-size:22px;font-weight:800;color:var(--faint)">–</div>`;
   }
   const body = `<div class="ring" style="width:104px;height:104px">${ringSvg(104, s && !s.excluded ? pct : null)}${inner}</div>
 <div class="lbl" style="margin-top:10px;${ok(pct) ? '' : 'color:var(--muted)'}">${TNAME[tef]}</div>`;
@@ -79,10 +79,10 @@ function ringCell(tef, s, upNext) {
 }
 
 function suspectCard(s) {
-  if (!s.suspect || s.excluded) return '';
-  return `<div class="card m16 pad" style="margin-top:12px;border-color:var(--orange)"><div class="cap" style="color:var(--orange)">${s.tefillah ? TNAME[s.tefillah] : 'A recording'} looks odd</div>
+  if (!s.suspect || !s.excluded) return '';
+  return `<div class="card m16 pad" style="margin-top:12px;border-color:var(--orange)"><div class="lbl" style="color:var(--orange)">${s.tefillah ? TNAME[s.tefillah] : 'A recording'} was not scored</div>
 <p style="font-size:14px;line-height:1.45;color:var(--body);margin:6px 0 0">${esc(s.suspect)}</p>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn small" data-exclude="${esc(s.id)}">Don't count it</button><a class="btn small" href="#/session/${encodeURIComponent(s.id)}">Look at it</a></div></div>`;
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn small" data-include="${esc(s.id)}">It was davening, score it</button><a class="btn small" href="#/session/${encodeURIComponent(s.id)}">Look at it</a></div></div>`;
 }
 
 function sessionRow(s) {
@@ -195,9 +195,9 @@ ${navBar('today')}
     html,
     mount(root) {
       root.querySelectorAll('[data-act="sync"]').forEach((b) => b.addEventListener('click', () => runSync()));
-      root.querySelectorAll('[data-exclude]').forEach((b) => b.addEventListener('click', async () => {
+      root.querySelectorAll('[data-include]').forEach((b) => b.addEventListener('click', async () => {
         b.disabled = true;
-        try { await patchSession(b.dataset.exclude, { excluded: true }); toast("This one won't count in your scores."); } catch (e) { toast(e.message, 5000); b.disabled = false; }
+        try { await patchSession(b.dataset.include, { excluded: false }); toast('Scored.'); } catch (e) { toast(e.message, 5000); b.disabled = false; }
       }));
     },
   };

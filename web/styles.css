@@ -267,3 +267,5 @@ a.c { min-height: 34px; }
 .welcome h2 { font-size: 24px; font-weight: 800; margin: 0; letter-spacing: -0.01em; }
 .welcome p { font-size: 15px; line-height: 1.5; color: var(--body); margin: 10px 0 0; font-weight: 600; }
 .welcome .btn { margin-top: 18px; }
+
+.screen .title-center{cursor:pointer}

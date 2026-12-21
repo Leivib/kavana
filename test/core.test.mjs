@@ -210,3 +210,19 @@ test('calibration uses what it got: only 6 lines and soft taps still give settin
   assert.ok(cal.params.tap, 'tap setting from one soft double tap');
   assert.ok(cal.params.tap.minMag > 0);
 });
+
+test('tefillah names come from New Haven zmanim (sunset 4:25, nightfall 4:56 on Dec 21)', async () => {
+  const { guessTefillah, zmanim } = await import('../core/sessions.js');
+  const at = (iso) => guessTefillah(Date.parse(iso));
+  const z = zmanim(Date.parse('2026-12-21T21:47:00Z'));
+  const hm = (t) => new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+  assert.equal(hm(z.shkiah), '4:25 PM');
+  assert.equal(hm(z.tzeis), '4:56 PM');
+  assert.equal(at('2026-12-21T16:47:00-05:00'), 'Mincha');   // the real 4:47 PM recording
+  assert.equal(at('2026-12-21T17:10:00-05:00'), 'Maariv');
+  assert.equal(at('2026-12-21T20:00:00-05:00'), 'Maariv');   // UTC is already the next day
+  assert.equal(at('2026-12-21T07:00:00-05:00'), 'Shacharis');
+  assert.equal(at('2026-12-21T13:00:00-05:00'), 'Mincha');
+  assert.equal(at('2026-06-21T20:40:00-04:00'), 'Mincha');   // summer: sunset 8:28 PM
+  assert.equal(at('2026-06-21T21:30:00-04:00'), 'Maariv');
+});
