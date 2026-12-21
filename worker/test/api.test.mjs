@@ -481,3 +481,25 @@ test('batch is all-or-nothing like D1', async () => {
   );
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM settings').first('n'), 0);
 });
+
+test('a recording that looks wrong is not scored until the user says so, and their choice wins', async () => {
+  const r = await ingest([rec('1a', 60, 20, { odd: true })]);
+  const s = r.body.sessions[0];
+  assert.equal(s.suspect !== null, true);
+  assert.equal(s.excluded, true, 'odd-looking: not scored');
+  assert.equal(s.excludedByUser, false);
+  const p = await call('PATCH', `/api/sessions/${s.id}`, { excluded: false }); // "It was davening, score it"
+  assert.equal(p.body.session.excluded, false);
+  // a later piece merges in: the user's "score it" still wins
+  const j = await ingest([rec('1b', 38, 5, { odd: true })]);
+  assert.equal(j.body.sessions.length, 1);
+  assert.equal(j.body.sessions[0].excluded, false);
+  // and "don't count" is still the user's
+  const q = await call('PATCH', `/api/sessions/${s.id}`, { excluded: true });
+  assert.equal(q.body.session.excludedByUser, true);
+});
+
+test('a normal recording is scored', async () => {
+  const r = await ingest([rec('1a', 60, 20)]);
+  assert.equal(r.body.sessions[0].excluded, false);
+});

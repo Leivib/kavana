@@ -123,6 +123,7 @@ export function processPenItems(items, settings = {}) {
       raw: { spikesSeen: marks.length * 3, tapsAccepted: marks.length, linesRejectedWhy: { tooSoon: 1 }, returnSign: 1 },
       params: { version: 1, source: 'stub' },
       gyro: false,
+      suspect: g.parts.some((p) => p.d._fake && p.d._fake.odd) ? 'This looks more like the pen being carried than pointing along lines.' : null,
     };
     if (g.endMs - g.startMs < 2 * 60000) dropped.push(s);
     else sessions.push(s);

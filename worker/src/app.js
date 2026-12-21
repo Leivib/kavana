@@ -414,8 +414,8 @@ async function rebuild(env, core, logs, ctx) {
     };
     const coreTef = b.timeUnknown ? null : canonTefillah(core, s.tefillah) ?? null;
     const tefillah = userTef ? userTef.tefillah : coreTef;
-    // a NEW recording that looks wrong is not scored until the user says it was real davening
-    const excluded = all.length ? (all.some((r) => r.excluded) ? 1 : 0) : (s.suspect ? 1 : 0);
+    // the user's own choice only: 1 = don't count, -1 = score it even if it looks odd, 0 = not decided
+    const excluded = all.some((r) => r.excluded === 1) ? 1 : all.some((r) => r.excluded === -1) ? -1 : 0;
     const deleted = all.length && all.every((r) => r.deleted) ? 1 : 0;
     const feeling = pick('feeling');
 
@@ -594,7 +594,9 @@ function sessionOut(r) {
     tefillah: r.tefillah,
     tefillahByUser: Boolean(r.tefillah_user),
     timeUnknown: Boolean(r.time_unknown),
-    excluded: Boolean(r.excluded),
+    // not scored: the user said so, or it looks wrong (carried?) and the user has not said "score it"
+    excluded: r.excluded === 1 || (r.excluded !== -1 && Boolean((parseJson(r.detect_json) || {}).suspect)),
+    excludedByUser: r.excluded === 1,
     deleted: Boolean(r.deleted),
     feeling: r.feeling,
     label: parseJson(r.label_json),
@@ -943,7 +945,7 @@ async function patchSession(request, env, core, id) {
   const vals = [];
   if (body.excluded !== undefined) {
     sets.push('excluded = ?');
-    vals.push(bool01(body.excluded));
+    vals.push(body.excluded ? 1 : -1); // false = an explicit "score it"
   }
   if (body.deleted !== undefined) {
     sets.push('deleted = ?');

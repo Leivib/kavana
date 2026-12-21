@@ -79,7 +79,7 @@ function ringCell(tef, s, upNext) {
 }
 
 function suspectCard(s) {
-  if (!s.suspect || !s.excluded) return '';
+  if (!s.suspect || !s.excluded || s.excludedByUser) return '';
   return `<div class="card m16 pad" style="margin-top:12px;border-color:var(--orange)"><div class="lbl" style="color:var(--orange)">${s.tefillah ? TNAME[s.tefillah] : 'A recording'} was not scored</div>
 <p style="font-size:14px;line-height:1.45;color:var(--body);margin:6px 0 0">${esc(s.suspect)}</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn small" data-include="${esc(s.id)}">It was davening, score it</button><a class="btn small" href="#/session/${encodeURIComponent(s.id)}">Look at it</a></div></div>`;

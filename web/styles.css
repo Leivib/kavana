@@ -268,4 +268,4 @@ a.c { min-height: 34px; }
 .welcome p { font-size: 15px; line-height: 1.5; color: var(--body); margin: 10px 0 0; font-weight: 600; }
 .welcome .btn { margin-top: 18px; }
 
-.screen .title-center{cursor:pointer}
+.title-center.tappable{cursor:pointer}
