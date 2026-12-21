@@ -274,3 +274,16 @@ test('a completely full pen still stops cleanly with the red light', () => {
   assert.equal(h.rec, false);
   assert.equal(h.s.length, 1, 'the recording is still there to sync');
 });
+
+test('a calibration stream left on never leaves a button recording empty (real pen, 2026-12-21)', () => {
+  const puck = makePuck().boot();
+  puck.cmd('KV.raw(1)'); // calibration started streaming, and nothing turned it off
+  puck.press(1.2);       // the user records with the button
+  const { samples } = simulate([{ type: 'lines', n: 20, secPerLine: 3 }], { t0: puck.now + 0.1 });
+  play(puck, samples);
+  puck.press(1.2);
+  const hello = JSON.parse(puck.cmd('KV.hello(0)')[0].slice(2));
+  const { meta, chunks } = download(puck, hello.s[hello.s.length - 1]);
+  const dec = decodeChunks(chunks, { sum: meta.sum });
+  assert.ok(dec.durationSec > 50, 'recording has data: ' + dec.durationSec + ' s');
+});

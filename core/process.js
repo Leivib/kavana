@@ -102,10 +102,11 @@ function buildSession(g, params, settings) {
     position: estimatePosition({ ...posInput, markSec: rel((d.t0 + d.t1) / 2) }),
   }));
   // carried around rather than davening? (auto-start can trigger while walking)
-  // pointing makes fast sweeps mostly one way (back to the line start); carrying makes them both ways
-  const wrongWay = det.raw.linesRejectedWhy.wrongWay;
-  const suspect = det.gyro && metrics.minutes >= 2 && !det.marks.length &&
-    (det.lineReturns.length < metrics.minutes * 0.5 || wrongWay > det.lineReturns.length * 0.5)
+  // Real pen, 2026-12-21: pointing gave about 20 sharp jolts a minute above the pen's tap
+  // trigger; a carried pen gives hundreds. (Sweeps both ways did NOT tell them apart.)
+  const jolts = det.raw.strongSpikes || 0;
+  const suspect = metrics.minutes >= 2 && !det.marks.length &&
+    (jolts > metrics.minutes * 80 || (det.gyro && det.lineReturns.length < metrics.minutes * 0.5))
     ? 'This looks more like the pen being carried than pointing along lines.' : null;
   return {
     penKeys: g.parts.map((p) => p.key),

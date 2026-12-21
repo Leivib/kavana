@@ -12,7 +12,7 @@
  *  - Button: hold 1 s = start/stop. Quick tap = status (blue = recording,
  *    red = not). No other lights.
  */
-var KV_FW = "1.0.0";
+var KV_FW = "1.0.1";
 var S = require("Storage");
 var CFG = {
   gyro: 1,       /* use the gyro while recording (better line returns, more power) */
@@ -176,6 +176,9 @@ function onEvent(ev) {
 /* ---------- start / stop ---------- */
 function startRec(why, firstMove) {
   if (REC) return;
+  /* recording always wins over calibration streaming: a stream left on by the phone
+     must never leave a recording empty (seen on the real pen 2026-12-21) */
+  if (RAW) { RAW = 0; RAWBUF = []; if (rawTimer) clearTimeout(rawTimer); rawTimer = 0; }
   BOOT.sid++;
   try { S.writeJSON("kvboot", BOOT); } catch (e) { }
   var now = getTime();

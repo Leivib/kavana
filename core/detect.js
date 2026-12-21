@@ -6,20 +6,21 @@
 // (1) the "Calibrate pen" screen (core/calibrate.js) and (2) tools/tune.mjs run
 // on real, labeled sessions. Every value is in the same raw units the pen logs.
 import { KIND } from './format.js';
+import { KV_FEATURE_DEFAULTS } from './features.mjs';
 
 export const DEFAULT_PARAMS = {
   version: 1,
   source: 'starter', // 'starter' | 'calibrated' | 'tuned'
   tap: {
-    minMag: 3000,   // a tap's jolt must be at least this big
-    maxPre: 250,    // the pen must be nearly still (mean jolt below this) just before the 1st tap
+    minMag: 7000,   // a tap's jolt must be at least this big (above real pointing peaks, max ~6300 on 2026-12-21)
+    maxPre: 1000,   // the pen must be nearly still (mean jolt below this) just before the 1st tap (real pointing ~550-900)
     gapMin: 0.15,   // seconds between the two taps of a double tap
     gapMax: 0.5,
     markGap: 3,     // at least 3 seconds between marks
   },
   line: {
     minPeak: 3000,     // the return sweep must be at least this fast
-    minAlong: 300,     // and must follow movement along the line (the other way)
+    minAlong: 50,      // and must follow movement along the line (the other way); real pen ~80 on 2026-12-21
     refractory: 1.5,   // at most one line return per 1.5 seconds
     sign: 'auto',      // which sweep direction is "return": 'auto', 1 (+) or -1 (-)
   },
@@ -162,6 +163,8 @@ export function detect(decoded, params) {
       returnSign: L.sign,
       // candidates the pen skipped because of its per-minute limit (a sign of jitter or a loose gate)
       capped: decoded.events.filter((e) => e.kind === KIND.CAPPED).reduce((n, e) => n + e.a, 0),
+      // sharp jolts above today's pen trigger (older recordings used a lower one)
+      strongSpikes: decoded.events.filter((e) => e.kind === KIND.SPIKE && e.mag >= KV_FEATURE_DEFAULTS.spikeGate).length,
     },
   };
 }

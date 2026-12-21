@@ -50,6 +50,10 @@ export function calibrate(samples, phases, { expectLines = 10, expectMarks = 2 }
   if (ST.length >= 26) {
     const stillE = runFeaturesFn(ST, loose).seconds.map((s) => KVdec(s.e));
     stillJerk = Math.max(20, Math.round((quantile(stillE, 0.9) || 20) * 2));
+    // never so high that gentle pointing counts as "still" (stays under the quietest pointing)
+    const pointE = runFeaturesFn(L, loose).seconds.map((s) => KVdec(s.e));
+    const quietPointing = quantile(pointE, 0.1);
+    if (quietPointing) stillJerk = Math.max(20, Math.min(stillJerk, Math.round(quietPointing * 0.7)));
   } else notes.push('The hold-still part was very short, so stillness goes back to its starting value.');
 
   // 2) line returns: the biggest sweeps in the lines part are your returns

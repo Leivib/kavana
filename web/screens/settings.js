@@ -7,6 +7,7 @@ import { penInfo, setupPen, penCfg, queueCfg, applyPendingCfg, pendingCfg } from
 import { runSync } from '../actions.js';
 import * as core from '../core.js';
 import * as db from '../db.js';
+import { FIRMWARE_VERSION } from '../gen/firmware.js';
 import { esc, ok, TEFILLOS, TNAME, backBar, ago, toast, confirmSheet } from '../ui.js';
 
 export const keepOnChange = true;
@@ -73,7 +74,7 @@ ${ble ? '' : '<p class="hint" style="color:var(--orange)">This browser has no Bl
 <div class="listrow"><span style="flex:1;font-weight:700">Battery</span><span class="muted" style="font-weight:700" id="pBat">${ok(p.bat) ? p.bat + '%' : '–'}</span></div>
 <div class="listrow"><span style="flex:1;font-weight:700">Room left on the pen</span><span class="muted" style="font-weight:700" id="pRoom">${esc(storageText(p))}</span></div>
 <div class="listrow"><span style="flex:1;font-weight:700">Last sync</span><span class="muted" style="font-weight:700" id="pSync">${ok(p.lastSync) ? esc(ago(p.lastSync)) : '–'}</span></div>
-<div class="listrow"><span style="flex:1;font-weight:700">Pen software</span><span class="muted" style="font-weight:700" id="pFw">${p.fw ? esc(p.fw) : '–'}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Pen software</span><span class="muted" style="font-weight:700;text-align:right" id="pFw">${p.fw ? esc(p.fw) + (p.fw !== FIRMWARE_VERSION ? ' · update: tap Set up pen' : '') : '–'}</span></div>
 <div class="listrow" id="queueRow" hidden><span style="flex:1;font-weight:700">Waiting to upload</span><span class="muted" style="font-weight:700" id="queueN"></span></div>
 <button class="btn primary block" id="sync" style="margin-top:8px" ${ble || demo ? '' : 'disabled'}>Sync now</button>
 <button class="btn block" id="setup" style="margin-top:10px" ${ble ? '' : 'disabled'}>Set up pen</button>
@@ -193,7 +194,7 @@ ${TEFILLOS.map((t) => {
         $('pBat').textContent = ok(q.bat) ? q.bat + '%' : '–';
         $('pRoom').textContent = storageText(q);
         $('pSync').textContent = ok(q.lastSync) ? ago(q.lastSync) : '–';
-        $('pFw').textContent = q.fw ? q.fw : '–';
+        $('pFw').textContent = q.fw ? q.fw + (q.fw !== FIRMWARE_VERSION ? ' · update: tap Set up pen' : '') : '–';
       };
       $('sync').addEventListener('click', async () => { await runSync(); showPen(); });
 

@@ -29,7 +29,7 @@ function KVdec(b) { return Math.pow(2, b / 16) - 1; }
  * sweep = gyro rate along the line axis. Calibration replaces them. */
 var KV_FEATURE_DEFAULTS = {
   hz: 26,            /* recording sample rate */
-  spikeGate: 1200,   /* jerk that is worth recording as a possible tap */
+  spikeGate: 4000,   /* jerk worth recording as a possible tap (real pen 2026-12-21: pointing peaks ~3800-6300) */
   stillJerk: 160,    /* mean jerk per second below this = still */
   stillGyro: 350,    /* mean |gyro| per second below this = still */
   sweepGate: 2500,   /* gyro speed that is worth recording as a possible return */
