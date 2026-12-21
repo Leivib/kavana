@@ -60,6 +60,7 @@ export function compare(session, history) {
 
 /** coach(session, history): {title, text} | null */
 export function coachFor(session, history) {
+  if (session.coach) return session.coach; // sample data (?demo=1) carries its own text
   const f = mods.score?.coach;
   if (typeof f === 'function') {
     try {

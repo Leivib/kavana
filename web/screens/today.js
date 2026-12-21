@@ -32,6 +32,24 @@ export function mainSession(list, tef) {
   return pool.reduce((a, b) => ((metricsOf(b).minutes || 0) > (metricsOf(a).minutes || 0) ? b : a));
 }
 
+/** True until the first sync brings in a davening: then only the welcome card shows. */
+export function beforeFirstSync() {
+  if (store.demo) return false;
+  const p = penInfo();
+  return !(store.state.sessions || []).length && !p.lastSync;
+}
+
+/** One clear card with one button: set up the pen, or (once set up) sync it. */
+export function welcomeCard() {
+  const p = penInfo();
+  const ready = !!(p.fw || p.setupMs);
+  return `<div class="card m16 welcome">
+<h2>Welcome to Kavana</h2>
+<p>${ready ? 'Your pen is ready. Daven with it, then sync here and your davening shows up.' : 'Kavana shows how you daven, day by day. Start by putting the Kavana software on your pen. It takes about 30 seconds.'}</p>
+${ready ? '<button class="btn primary block" data-act="sync">Sync your pen</button>' : '<a class="btn primary block" href="#/settings?setup=1">Set up your pen</a>'}
+</div>`;
+}
+
 export function streak() {
   const days = new Set(counted().filter((s) => ok(s.startMs)).map((s) => dayKey(s.startMs)));
   let k = dayKey(Date.now());
@@ -53,7 +71,7 @@ function ringCell(tef, s, upNext) {
     inner = `<div class="in" style="font-size:22px;font-weight:800;color:var(--faint)">–</div>`;
   }
   const body = `<div class="ring" style="width:104px;height:104px">${ringSvg(104, s && !s.excluded ? pct : null)}${inner}</div>
-<div class="cap" style="${ok(pct) ? '' : 'color:var(--muted)'}">${TNAME[tef]}</div>`;
+<div class="lbl" style="margin-top:10px;${ok(pct) ? '' : 'color:var(--muted)'}">${TNAME[tef]}</div>`;
   const label = ok(pct) ? `${TNAME[tef]}: ${Math.round(pct)} percent` : s ? `${TNAME[tef]}: no score yet` : upNext ? `${TNAME[tef]}: up next` : `${TNAME[tef]}: nothing recorded`;
   return s
     ? `<a class="ringcell" href="#/session/${encodeURIComponent(s.id)}" aria-label="${esc(label)}">${body}</a>`
@@ -79,7 +97,7 @@ function sessionRow(s) {
   if (s.label) subParts.push('Labeled');
   return `<a class="dayrow" href="#/session/${encodeURIComponent(s.id)}">
 <div class="chip" style="${chipStyle(pct)}">${ok(pct) ? Math.round(pct) + '%' : '–'}</div>
-<div style="flex:1;min-width:0"><div class="cap">${esc(name)}</div><div class="rowsub">${esc(subParts.join(' · '))}</div></div>
+<div style="flex:1;min-width:0"><div class="lbl">${esc(name)}</div><div class="rowsub">${esc(subParts.join(' · '))}</div></div>
 ${icon.right()}
 </a>`;
 }
@@ -127,24 +145,14 @@ export function render(params, q) {
 
   const st = streak();
   const setup = !store.demo && !configured();
-  const firstDay = !store.demo && !(store.state.sessions || []).length;
-  const penReady = !!(p.fw || p.setupMs);
-  const calibrated = !!(store.state.calibration || store.state.settings?.params?.source === 'calibrated');
-  const stepsHtml = firstDay ? (() => {
-    const steps = [
-      { done: penReady, t: 'Set up your pen', s: 'Settings → Set up pen. Keep it next to the phone for 30 seconds.', href: '#/settings' },
-      { done: calibrated, t: 'Teach it your hand', s: 'Point along 10 lines, hold still, double tap twice. 2 minutes.', href: '#/calibrate' },
-      { done: false, t: 'Daven, then tap Sync', s: 'It starts by itself after about 20 seconds of pointing.', act: 'sync' },
-    ];
-    const nextI = steps.findIndex((x) => !x.done);
-    return `<div class="card m16 pad" style="margin-top:22px;padding:16px 18px 10px"><h3 style="font-size:18px;font-weight:800;margin:0">Welcome to Kavana</h3><p style="font-size:14px;line-height:1.45;color:var(--body);margin:6px 0 0">Three steps and your davening shows up here, every day.</p><div class="steps">${steps.map((x, i) => { const cls = x.done ? 'done' : i === nextI ? 'next' : ''; const inner = `<span class="num">${x.done ? '✓' : i + 1}</span><div style="flex:1;min-width:0"><div class="t">${x.t}</div>${x.done ? '' : `<div class="s">${x.s}</div>`}</div>${x.done ? '' : icon.right()}`; return x.act ? `<button class="step ${cls}" data-act="${x.act}" style="text-align:left;width:100%">${inner}</button>` : `<a class="step ${cls}" href="${x.href}">${inner}</a>`; }).join('')}</div></div>`;
-  })() : '';
+  const firstDay = beforeFirstSync();
+  const stepsHtml = firstDay ? welcomeCard() : '';
 
   const rows = list.map(sessionRow);
   if (upNext && !byTef[upNext.tef]) {
     rows.push(`<div class="dayrow">
 <div class="chip dashed">${upNext.time ? esc(upNext.time) : 'Next'}</div>
-<div style="flex:1;min-width:0"><div class="cap" style="color:var(--muted)">${TNAME[upNext.tef]}</div><div class="rowsub">Just start pointing to record</div></div>
+<div style="flex:1;min-width:0"><div class="lbl" style="color:var(--muted)">${TNAME[upNext.tef]}</div><div class="rowsub">Just start pointing to record</div></div>
 </div>`);
   }
 
@@ -153,7 +161,7 @@ export function render(params, q) {
   <a class="avatar" href="#/settings" aria-label="Settings"><span>${localStorage.getItem('kv_name') ? esc(localStorage.getItem('kv_name').trim()[0].toUpperCase()) : icon.cog()}</span></a>
   <div class="picker">
     <a class="arrow" href="#/today?d=${addDays(k, -1)}" aria-label="Previous day">${icon.left()}</a>
-    <div class="cap pill">${isToday ? 'Today' : k === addDays(todayKey, -1) ? 'Yesterday' : esc(dayLabel(k))}</div>
+    <div class="lbl pill">${isToday ? 'Today' : k === addDays(todayKey, -1) ? 'Yesterday' : esc(dayLabel(k))}</div>
     ${isToday ? `<span class="arrow" aria-hidden="true">${icon.right('var(--faint)')}</span>` : `<a class="arrow" href="#/today?d=${addDays(k, 1)}" aria-label="Next day">${icon.right()}</a>`}
   </div>
   <button class="penstat" data-act="sync" aria-label="${esc(penAria)}">${icon.pen(dot)}${esc(penLabel)}</button>
@@ -161,7 +169,7 @@ export function render(params, q) {
 <div class="scroll">
 <div class="cap brand">KAVANA</div>
 ${store.error && !store.demo ? `<div class="hint" style="text-align:center;margin:6px 20px 0">Showing saved data. ${esc(store.error)}</div>` : ''}
-<div class="rings">${TEFILLOS.map((t) => ringCell(t, byTef[t], upNext?.tef === t ? upNext : null)).join('')}</div>
+${firstDay ? '' : `<div class="rings">${TEFILLOS.map((t) => ringCell(t, byTef[t], upNext?.tef === t ? upNext : null)).join('')}</div>`}
 ${setup ? `<div class="card m16 coach"><div style="flex:1"><h3>One step to finish</h3><p>Type your personal key in Settings once, so your davening is saved and shows up here.</p>
 <a class="btn primary small" href="#/settings" style="margin-top:12px">Open Settings</a></div></div>` : ''}
 ${stepsHtml}
@@ -177,7 +185,7 @@ ${firstDay ? '' : `<div class="m16 grid2" style="margin-top:12px">
   <div class="row" style="gap:8px;margin-top:8px">${words.length ? `<span class="bignum blue">${wordsWeek || words.length}</span><span style="font-size:13px;font-weight:700;color:var(--muted)">${wordsWeek ? 'this week' : 'saved'}</span>` : `<span class="bignum faint">–</span><span style="font-size:13px;font-weight:700;color:var(--muted)">none yet</span>`}</div></a>
 </div>`}
 ${list.map(suspectCard).join('')}
-${firstDay ? '' : `<div class="section-head"><h2>My Day</h2><div class="cap muted">${esc(dayLabel(k))}</div></div>
+${firstDay ? '' : `<div class="section-head"><h2>My Day</h2><div class="muted" style="font-size:13px;font-weight:700">${esc(dayLabel(k))}</div></div>
 <div class="card m16 daylist">${rows.length ? rows.join('') : `<div class="empty-line">${isToday ? 'Nothing recorded yet today.' : 'Nothing recorded this day.'}</div>`}</div>`}
 </div>
 ${navBar('today')}

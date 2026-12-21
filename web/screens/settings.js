@@ -28,7 +28,7 @@ function storageText(p) {
   return '–';
 }
 
-export function render() {
+export function render(params, q = {}) {
   const cfg = getConfig();
   const p = pen();
   const logging = p.cfg ? p.cfg.sum === 1 : false;
@@ -89,8 +89,8 @@ ${isNativeApp() ? `<div class="listrow" style="margin-top:6px"><div style="flex:
 
 <div class="card pad" style="margin-top:12px">
 <div class="cap">Look</div>
-<div class="seg" style="grid-template-columns:repeat(3,1fr);margin-top:10px" role="group" aria-label="Look">
-${['auto', 'dark', 'light'].map((t) => `<button data-theme-pick="${t}" aria-pressed="${(localStorage.getItem('kv_theme') || 'auto') === t}">${t === 'auto' ? 'Like my phone' : t === 'dark' ? 'Dark' : 'Light'}</button>`).join('')}
+<div class="seg" style="margin-top:10px" role="group" aria-label="Look">
+${['dark', 'light'].map((t) => `<button data-theme-pick="${t}" aria-pressed="${(localStorage.getItem('kv_theme') === 'light' ? 'light' : 'dark') === t}">${t === 'dark' ? 'Dark' : 'Light'}</button>`).join('')}
 </div>
 </div>
 
@@ -187,6 +187,9 @@ ${TEFILLOS.map((t) => {
       });
 
       $('sync').addEventListener('click', () => runSync());
+
+      // from the welcome card: go straight to setting up the pen
+      if (q.setup && !demo) setTimeout(() => { $('setup').scrollIntoView({ block: 'center' }); $('setup').click(); }, 150);
 
       root.querySelectorAll('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => {
         window.kvSetTheme?.(b.dataset.themePick);

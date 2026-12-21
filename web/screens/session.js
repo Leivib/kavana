@@ -148,7 +148,7 @@ export function render(params) {
   }
 
   const row = (ic, label, val, arr, valStyle = '') =>
-    `<div class="mrow">${ic}<div class="cap" style="flex:1">${label}</div><div class="val" style="${valStyle}">${val}</div>${arr}</div>`;
+    `<div class="mrow">${ic}<div class="lbl" style="flex:1">${label}</div><div class="val" style="${valStyle}">${val}</div>${arr}</div>`;
 
   const pickTef = !s.tefillah
     ? `<div class="card m16 pad" style="margin-top:12px"><div class="cap muted">Which tefillah was this?</div>
@@ -171,7 +171,7 @@ ${row(icon.wave(), 'Times drifted', ok(m.drifts) ? m.drifts : '–', hasBase ? a
 ${row(icon.lines(), 'Lines a minute', ok(m.lpm) ? m.lpm.toFixed(1) : '–', hasBase ? arrow(deltaOf(cmp, m, 'lpm'), true, 0.1) : '<span class="arr"></span>')}
 ${row(icon.mark(), 'Marked to learn', ok(markCount) ? markCount : '–', '<span class="arr" style="color:var(--muted);font-size:10px">●</span>', 'color:var(--blue)')}
 </div>
-${hasBase ? `<div class="legend"><span style="color:var(--green)">▲</span><span style="color:var(--orange)">▼</span><span style="color:var(--text)">This one</span> vs. your last 30 days</div>` : `<div class="legend">Arrows show up after 3 davenings to compare with.</div>`}
+${hasBase ? `<div class="legend"><span style="color:var(--green)">▲</span><span style="color:var(--orange)">▼</span><span style="color:var(--text)">${ok(s.startMs) && new Date(s.startMs).toDateString() === new Date().toDateString() ? 'Today' : 'This one'}</span> vs. your last 30 days</div>` : `<div class="legend">Arrows show up after 3 davenings to compare with.</div>`}
 ${chart(s)}
 ${coachMsg ? `<div class="note m16">${esc(coachMsg)}</div>` : ''}
 ${ok(s.feeling) || s.label ? `<div class="legend" style="margin-top:12px;gap:10px">${s.label ? '<span class="cap" style="border:1px solid var(--blue);color:var(--blue);border-radius:999px;padding:4px 10px;font-size:10px">Labeled</span>' : ''}${ok(s.feeling) ? `<span>How it felt: ${s.feeling} of 5</span>` : ''}</div>` : ''}

@@ -1,4 +1,6 @@
 import { store, counted, sessionsOn, metricsOf, withMetrics } from '../store.js';
+import { beforeFirstSync, welcomeCard } from './today.js';
+import { runSync } from '../actions.js';
 import * as core from '../core.js';
 import { mainSession } from './today.js';
 import { esc, ok, TEFILLOS, TNAME, icon, navBar, dayKey, addDays, weekStart, weekLabel, keyToDate, cellStyle } from '../ui.js';
@@ -36,7 +38,7 @@ export function normFactors(res) {
 
 function sparkline(points) {
   const have = points.map((v, i) => [i, v]).filter(([, v]) => ok(v));
-  if (!have.length) return '';
+  if (have.length < 3) return ''; // a trend needs at least 3 days
   const vs = have.map(([, v]) => v);
   const lo = Math.min(...vs), hi = Math.max(...vs);
   const x = (i) => 4 + i * (142 / 6);
@@ -44,8 +46,8 @@ function sparkline(points) {
   const path = have.map(([i, v], n) => `${n ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const last = have[have.length - 1][0];
   return `<svg width="150" height="70" viewBox="0 0 150 70" role="img" aria-label="Daily kavana this week">
-${have.length > 1 ? `<path d="${path}" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>` : ''}
-${have.map(([i, v]) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i === last ? 5 : 3}" fill="var(--green)"></circle>`).join('')}
+${have.length > 1 ? `<path d="${path}" fill="none" stroke="var(--cell-green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>` : ''}
+${have.map(([i, v]) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i === last ? 5 : 3}" fill="var(--cell-green)"></circle>`).join('')}
 </svg>`;
 }
 
@@ -76,7 +78,7 @@ export function render(params, q) {
       if (k > todayKey || (isToday && nowH < END[t])) return `<div class="c" style="border:1px dashed var(--faint)" aria-label="${TNAME[t]} ${esc(k)}: not yet"></div>`;
       return `<div class="c" style="background:var(--track);color:var(--faint)" aria-label="${TNAME[t]} ${esc(k)}: not recorded">–</div>`;
     }).join('');
-    return `<div class="cap" style="font-size:10px">${TNAME[t]}</div>${cells}`;
+    return `<div class="lbl sm">${TNAME[t]}</div>${cells}`;
   }).join('');
 
   const facs = normFactors(core.factorsFor(store.state.checkins || [], counted().map(withMetrics)));
@@ -86,22 +88,22 @@ export function render(params, q) {
         const d = Math.round(f.delta);
         const w = Math.min(50, Math.abs(d) * 3);
         const good = d >= 0;
-        return `<div class="imp" role="img" aria-label="${esc(f.label)}: ${d >= 0 ? 'plus' : 'minus'} ${Math.abs(d)} percent (${f.yes} yes, ${f.no} no)"><div class="spread"><span class="cap" style="font-size:10px">${esc(f.label)}</span><span style="font-size:13px;font-weight:800;color:${good ? 'var(--gtext)' : 'var(--orange)'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</span></div>
-<div class="bar"><div style="${good ? 'left' : 'right'}:50%;width:${w}%;background:${good ? 'var(--green)' : 'var(--orange)'}"></div></div></div>`;
+        return `<div class="imp" role="img" aria-label="${esc(f.label)}: ${d >= 0 ? 'plus' : 'minus'} ${Math.abs(d)} percent (${f.yes} yes, ${f.no} no)"><div class="spread"><span class="lbl sm">${esc(f.label)}</span><span style="font-size:13px;font-weight:800;color:${good ? 'var(--gtext)' : 'var(--orange)'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}%</span></div>
+<div class="bar"><div style="${good ? 'left' : 'right'}:50%;width:${w}%;background:${good ? 'var(--cell-green)' : 'var(--orange)'}"></div></div></div>`;
       }).join('')}</div>`
     : `<p class="hint" style="margin:6px 2px 10px">After each sync you answer 3 quick questions. After a few davenings you'll see which ones help.</p>
-<div style="display:flex;flex-direction:column;gap:6px">${['Davened with a minyan', 'In bed before 11', 'Phone before davening'].map((l) => `<div class="imp"><div class="spread"><span class="cap" style="font-size:10px;color:var(--muted)">${l}</span><span style="font-size:13px;font-weight:800;color:var(--faint)">–</span></div><div class="bar"></div></div>`).join('')}</div>`;
+<div style="display:flex;flex-direction:column;gap:6px">${['Davened with a minyan', 'In bed before 11', 'Phone before davening'].map((l) => `<div class="imp"><div class="spread"><span class="lbl sm" style="color:var(--muted)">${l}</span><span style="font-size:13px;font-weight:800;color:var(--faint)">–</span></div><div class="bar"></div></div>`).join('')}</div>`;
 
   const html = `<div class="screen">
 <div class="topbar" style="justify-content:center">
   <div class="picker">
     <a class="arrow" href="#/week?w=${addDays(wk, -7)}" aria-label="Previous week">${icon.left()}</a>
-    <div class="cap pill">${esc(weekLabel(wk))}</div>
+    <div class="lbl pill">${esc(weekLabel(wk))}</div>
     ${isThis ? `<span class="arrow" aria-hidden="true">${icon.right('var(--faint)')}</span>` : `<a class="arrow" href="#/week?w=${addDays(wk, 7)}" aria-label="Next week">${icon.right()}</a>`}
   </div>
 </div>
 <div class="scroll">
-<div class="card m16" style="margin-top:18px;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;min-height:106px">
+${beforeFirstSync() ? welcomeCard() : `<div class="card m16" style="margin-top:18px;padding:16px 18px;display:flex;justify-content:space-between;align-items:center;min-height:106px">
 <div>
 <div class="cap muted">Weekly kavana</div>
 ${ok(avg) ? `<div style="font-size:46px;font-weight:800;letter-spacing:-0.03em;line-height:1.1">${Math.round(avg)}<span style="font-size:20px">%</span></div>` : `<div style="font-size:17px;font-weight:800;line-height:1.3;margin-top:8px">${isThis ? 'Your week starts with your first davening' : 'Nothing recorded this week'}</div><div style="font-size:13px;font-weight:600;color:var(--muted);margin-top:4px;max-width:230px">${isThis ? 'Your weekly score and trend appear here.' : 'Use the arrows to see other weeks.'}</div>`}
@@ -116,9 +118,9 @@ ${spark}
 <div class="card m16" style="margin-top:12px;padding:14px 14px 12px">
 <div class="cap" style="padding:0 2px">What affects your kavana</div>
 ${facHtml}
-</div>
+</div>`}
 </div>
 ${navBar('week')}
 </div>`;
-  return { html };
+  return { html, mount(root) { root.querySelectorAll('[data-act="sync"]').forEach((b) => b.addEventListener('click', () => runSync())); } };
 }

@@ -3,20 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1E2832">
 <script>
-/* Theme: Auto (follows the phone), Dark or Light. Set before anything draws, so no flash. */
+/* Theme: Dark (default) or Light (only if picked in Settings). Set before anything draws. */
 (function () {
-  var mq = matchMedia('(prefers-color-scheme: light)');
   function apply() {
-    var t = localStorage.getItem('kv_theme') || 'auto';
-    var light = t === 'light' || (t === 'auto' && mq.matches);
+    // Dark unless Light was picked in Settings
+    var light = localStorage.getItem('kv_theme') === 'light';
     document.documentElement.dataset.theme = light ? 'light' : 'dark';
-    document.querySelector('meta[name=theme-color]').content = light ? '#F3F6F9' : '#1E2832';
+    document.querySelector('meta[name=theme-color]').content = light ? '#EEF2F5' : '#1E2832';
   }
   apply();
-  mq.addEventListener && mq.addEventListener('change', apply);
   window.kvSetTheme = function (t) { localStorage.setItem('kv_theme', t); apply(); };
 })();
 </script>

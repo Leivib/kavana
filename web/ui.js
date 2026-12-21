@@ -79,7 +79,7 @@ export function navBar(active) {
 export function backBar(title, sub = '', right = '<div style="width:44px"></div>', backHref = '') {
   return `<div class="topbar tight">
 <button class="iconbtn" data-act="back" ${backHref ? `data-href="${esc(backHref)}"` : ''} aria-label="Back">${icon.back()}</button>
-<div class="title-center"><div class="cap">${esc(title)}</div>${sub ? `<div style="font-size:12px;font-weight:600;color:var(--muted);margin-top:3px">${esc(sub)}</div>` : ''}</div>
+<div class="title-center"><div class="lbl">${esc(title)}</div>${sub ? `<div style="font-size:12px;font-weight:600;color:var(--muted);margin-top:3px">${esc(sub)}</div>` : ''}</div>
 ${right}
 </div>`;
 }

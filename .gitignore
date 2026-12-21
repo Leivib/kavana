@@ -19,3 +19,4 @@ web/vendor/
 *.p12
 .env*
 *.pem
+web/_targets/
