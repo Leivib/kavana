@@ -150,7 +150,7 @@ export function render(params, q) {
 <div class="cap brand">KAVANA</div>
 ${store.error && !store.demo ? `<div class="hint" style="text-align:center;margin:6px 20px 0">Showing saved data. ${esc(store.error)}</div>` : ''}
 <div class="rings">${TEFILLOS.map((t) => ringCell(t, byTef[t], upNext?.tef === t ? upNext : null)).join('')}</div>
-${setup ? `<div class="card m16 coach"><div style="flex:1"><h3>Connect your Kavana server</h3><p>Add the server address and your key once, so your davening is saved and shows up here.</p>
+${setup ? `<div class="card m16 coach"><div style="flex:1"><h3>One step to finish</h3><p>Type your personal key in Settings once, so your davening is saved and shows up here.</p>
 <a class="btn primary small" href="#/settings" style="margin-top:12px">Open Settings</a></div></div>` : ''}
 ${!setup && coachMsg ? `<div class="card m16 coach">
 <div style="flex:1;min-width:0">${coachMsg.title ? `<h3>${esc(coachMsg.title)}</h3>` : ''}<p${coachMsg.title ? '' : ' style="margin-top:0"'}>${esc(coachMsg.text)}</p></div>

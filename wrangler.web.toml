@@ -1,0 +1,8 @@
+# The Kavana web app (static files in web/), served at https://kavana.leivib.workers.dev
+# Deploy: node tools/build.mjs && npx wrangler deploy -c wrangler.web.toml
+name = "kavana"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./web"
+not_found_handling = "single-page-application"

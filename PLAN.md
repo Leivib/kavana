@@ -57,7 +57,7 @@ tuning on your real recordings are what make them right.
 |---|---|
 | Web app (Chrome on Android, Set up pen + Sync over Bluetooth) | Built |
 | Design matching the Kavana design canvas, dark/light follows the phone | Built |
-| Cloudflare Worker + D1 backend, old CSV import | Built and tested locally (also ran end to end with the real app on this PC). **Not deployed**: needs your Cloudflare token (steps in `worker/README.md`); deploys only when you press Run workflow. |
+| Cloudflare Worker + D1 backend, old CSV import | **Live** since 2026-12-21: server https://kavana-server.leivib.workers.dev (database kavana-v2), app https://kavana.leivib.workers.dev. The old app's server (kavana-api) is untouched. Updates: GitHub → Actions → Test and deploy → Run workflow (needs the 3 secrets), or `wrangler deploy` from this PC. |
 | Android APK built by GitHub Actions, installable from the phone | Built and **compiles on GitHub** (2026-12-20). Not yet installed on a phone. To publish it to Releases: Actions → Android APK → Run workflow. |
 | Background sync when you walk in (no tap) | Built in the APK. Android may delay it; set the app's battery to "Unrestricted" (`android/README.md`). |
 | Session ••• menu: Don't count this one, Delete, Change tefillah, How did it feel (1–5), Label for tuning | Built |

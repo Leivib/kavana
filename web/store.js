@@ -167,7 +167,7 @@ export const withMetrics = (s) => ({ ...s, metrics: metricsOf(s), drifts: s.drif
 // ---------- writing (server first, then local state) ----------
 async function send(fn) {
   if (store.demo) return null;
-  if (!configured()) throw new Error('Add your server address in Settings first.');
+  if (!configured()) throw new Error('Add your personal key in Settings first.');
   return fn();
 }
 

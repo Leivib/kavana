@@ -1,6 +1,8 @@
 // Talks to the Kavana server (Cloudflare Worker). The server address and the personal key
 // are typed in Settings and kept in this phone's localStorage ('kv_api', 'kv_key').
-// There is no built-in default address: until one is saved the app shows a setup card.
+// The live server's address is built in (DEFAULT_API); until the key is saved the app shows a
+// setup card.
+export const DEFAULT_API = 'https://kavana-server.leivib.workers.dev';
 
 export class ApiError extends Error {
   constructor(message, status = 0) {
@@ -11,7 +13,7 @@ export class ApiError extends Error {
 }
 
 export function getConfig() {
-  return { base: (localStorage.getItem('kv_api') || '').replace(/\/+$/, '').replace(/\/api$/, ''), key: localStorage.getItem('kv_key') || '' };
+  return { base: (localStorage.getItem('kv_api') || DEFAULT_API).replace(/\/+$/, '').replace(/\/api$/, ''), key: localStorage.getItem('kv_key') || '' };
 }
 
 /** Accepts "https://x.workers.dev", "https://x.workers.dev/" or ".../api" and stores the origin+path without /api. */
@@ -23,7 +25,7 @@ export function setConfig(base, key) {
   if (k) localStorage.setItem('kv_key', k); else localStorage.removeItem('kv_key');
 }
 
-export const configured = () => !!getConfig().base;
+export const configured = () => !!getConfig().base && !!getConfig().key;
 
 export async function req(method, path, body, { timeout = 20000, raw = false } = {}) {
   const { base, key } = getConfig();

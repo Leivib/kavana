@@ -77,7 +77,7 @@ without it is turned away. You'll type the same key into the app's **Settings** 
 4. To deploy right away: tap **Actions** (top of the repo) → **Test and deploy** → **Run workflow**
    → **Run workflow**. Do the same whenever you want a new version live; it never deploys on its own.
 5. When it finishes with a green tick, your server is at
-   `https://kavana-server.<your-subdomain>.workers.dev` and the app at `https://kavana.pages.dev`
+   `https://kavana-server.<your-subdomain>.workers.dev` and the app at `https://kavana.leivib.workers.dev`
    or, if that name is taken, a similar address that Cloudflare picks (the exact addresses are
    under **Workers & Pages**, and in the workflow's log).
 
