@@ -137,7 +137,7 @@ export async function setupPen(onProgress = () => {}) {
         if (!pen.connected) throw e; // Bluetooth dropped: the caller reconnects
         // a command that arrived with a byte missing leaves the pen waiting for "the rest";
         // Ctrl-C clears that half line so the check below (and any resend) really runs
-        await pen.write('\x03');
+        try { await pen.write('\x03'); } catch (e3) { if (!pen.connected) throw e3; }
         await sleep(300);
         try {
           const q = await pen.cmd(`var f=require("Storage").read("kvfw",${off},${piece.length});print("@Q${off},"+(f===undefined?-1:E.CRC32(f)))`, (l) => l.startsWith(`@Q${off},`), SETUP_TIMING.checkMs, 'a check');
@@ -160,12 +160,13 @@ export async function setupPen(onProgress = () => {}) {
         await writePiece(off);
         start = off + P;
         const done = Math.min(total, off + P);
-        onProgress(`Copying to the pen… ${Math.round((done / total) * 100)}%`, 0.05 + 0.85 * (done / total));
+        onProgress(`Copying to the pen… ${Math.round((done / total) * 100)}%${ok(bat) && bat < 25 ? ` (battery low: ${bat}%)` : ''}`, 0.05 + 0.85 * (done / total));
       }
       break;
     } catch (e) {
       if (pen.connected || drops >= SETUP_TIMING.reconnects) {
-        throw new BleError(`The copy stopped part way (${e.message})${drops ? ` after the Bluetooth link dropped ${drops} time${drops > 1 ? 's' : ''}` : ''}.${batteryNote()} ${NO_SOFTWARE}`);
+        const where = `at ${Math.round((Math.min(start, total) / total) * 100)}% (piece ${Math.floor(start / P) + 1} of ${Math.ceil(total / P)})`;
+        throw new BleError(`The copy stopped ${where} (${e.message})${drops ? ` after the Bluetooth link dropped ${drops} time${drops > 1 ? 's' : ''}` : ''}.${batteryNote()} ${NO_SOFTWARE}`);
       }
       drops++;
       const pct = Math.round((Math.min(start, total) / total) * 100);

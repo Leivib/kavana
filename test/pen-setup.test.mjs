@@ -147,7 +147,7 @@ test('a piece is retried 3 times before setup gives up, and the pen stays safe',
   const puck = makePuck({ capacity: 40000 });
   let tries = 0;
   attach(fakeLink(puck, { swallow: (cmd) => cmd.includes(',960);print') && ++tries > 0 }));
-  await assert.rejects(() => penMod.setupPen(() => {}), /pen stopped answering[\s\S]*carries on where it stopped/);
+  await assert.rejects(() => penMod.setupPen(() => {}), /stopped at \d+% \(piece 11 of \d+\)[\s\S]*pen stopped answering[\s\S]*carries on where it stopped/);
   assert.equal(tries, 4, 'first try + 3 retries');
   assert.equal(puck.files.has('.boot0'), false);
   pen.disconnect();
