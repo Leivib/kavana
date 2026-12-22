@@ -3,7 +3,21 @@
 Status words: **Built** = written and tested on the computer · **Needs pen** = can only be
 proven with the real pen · **Waiting on you** = needs an account, key or real data from you.
 
-Last updated: 2026-12-20.
+Last updated: 2026-12-22.
+
+## The goal (Leivi, 2026-12-22) — check every change against this
+
+"Hold the pen, daven, and it tracks where I spaced out, where I went off, where I was speaking
+other stuff, and I can double tap where I didn't understand." The camera is only for when I want
+to concentrate on one section or learn the meaning of the words. Don't lose sight of the goal.
+
+| What he wants | What can tell it | Where it stands |
+|---|---|---|
+| Where I spaced out | Pen: stopped pointing for 20+ s mid-davening (a still pen, not a wandering mind; standing for Kaddish/Kedusha can look the same) | Detected; shown as dots on the focus chart (when), and placed in a section but the section is **not shown on screen yet** (where). 20 s is a guess until checked against his notes. |
+| Where I went off (lost my place) | Pen: pace and line returns compared with his normal timeline | Not built as its own signal. |
+| Where I was talking about other things | Not this pen (the Puck has no microphone, and no phone in shul). Needs the planned new pen with a mic (XIAO nRF52840 Sense), deciding only "talking or not" on the pen without keeping the sound. Costs battery. | Not built. Telling talking from davening out loud is untested. Audio tests so far: phone speech-to-text gets his davening wrong (2 short tries). Open question. |
+| Double tap where I didn't understand | Pen: double tap = mark, placed in a section, words to learn | Built, **Needs pen**: tap settings are guesses until a real tap recording; placement is an estimate. |
+| Concentrate on one section / meaning of the words | Camera, on demand, not during all of davening | Parked. One early test read a word right, others wrong. |
 
 ## 1. Recording I can trust — Built, Needs pen
 
