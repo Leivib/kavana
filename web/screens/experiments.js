@@ -78,8 +78,26 @@ function runLine(r) {
   const extra = fing + (r.kind !== 'camera' && r.durationSec > 0 && Number.isFinite(r.noMatchSec)
     ? ` · showed some place (right or wrong) ${Math.max(0, Math.round(100 - (r.noMatchSec / r.durationSec) * 100))}% of the time` : '');
   return `<div class="run"><div class="grow"><div class="lbl sm">${esc(when)} · ${esc(how)} · ${esc(r.tefillah || '')}</div>
-<div class="muted" style="font-size:13px;margin-top:2px">${t.n ? `Right ${t.right} of ${t.n} (${t.pct}%)` : 'No answers'}${esc(extra)}</div></div>
+<div class="muted" style="font-size:13px;margin-top:2px">${t.n ? `Right ${t.right} of ${t.n} (${t.pct}%)` : 'No answers'}${esc(extra)}</div>${heardLine(r)}</div>
 <button class="btn small danger" data-del="${esc(r.id)}" aria-label="Delete this run">Delete</button></div>`;
+}
+
+const PROBLEMS = {
+  network: 'It lost the internet',
+  'not-allowed': 'The microphone was blocked',
+  'service-not-allowed': 'The microphone was blocked',
+  'audio-capture': "It couldn't use the microphone",
+  'language-not-supported': "Chrome can't listen in Hebrew on this phone",
+};
+const speechProblem = (code) => PROBLEMS[code] || 'Listening had a problem';
+
+// What the phone heard, so a run with no place shows why: no words at all, or words it got wrong.
+function heardLine(r) {
+  if (r.kind === 'camera' || !('heardSample' in r)) return '';
+  const err = r.speechError ? ` ${speechProblem(r.speechError)}${r.speechErrors > 1 ? ` (${r.speechErrors} times)` : ''}.` : '';
+  if (!r.heardSample) return `<div class="muted" style="font-size:13px;margin-top:4px">It heard no words at all.${esc(err)}</div>`;
+  return `<div class="muted" style="font-size:13px;margin-top:4px">The last words it heard:${esc(err)}</div>
+<div class="heard" lang="he" style="margin-top:2px">${esc(r.heardSample)}</div>`;
 }
 
 function card(kind, steps, extra) {
@@ -281,6 +299,7 @@ ${withCamera ? `<div class="card pad m16" style="margin-top:10px">
   const listener = createListener({
     onWords(list) {
       heard = list;
+      if (list.length) setStatus('Hearing words. The grey line shows what it heard.');
       dirty = true;
       if (!matchTimer) matchTimer = setTimeout(match, 300);
       show();
@@ -291,6 +310,8 @@ ${withCamera ? `<div class="card pad m16" style="margin-top:10px">
   const tick = setInterval(() => {
     run.durationSec++;
     if (!place || Date.now() - lastMatchAt > 5000) run.noMatchSec++;
+    // keep the run safe even when nothing matched (no Right/Wrong taps to save it)
+    if (run.durationSec % 10 === 0) { noteHeard(); saveDraft(run); }
     // silence: don't leave an old line up to be marked Right/Wrong
     if (place && Date.now() - lastMatchAt > 8000) { place = null; show(); }
   }, 1000);
@@ -328,6 +349,11 @@ ${withCamera ? `<div class="card pad m16" style="margin-top:10px">
     readFinger().then(() => { autoTimer = setTimeout(autoLoop, Math.max(200, 2000 - (Date.now() - t0))); });
   }
 
+  function noteHeard() {
+    run.heardSample = listener.lastWords.join(' ');
+    run.speechError = listener.lastError;
+    run.speechErrors = listener.errorCount;
+  }
   let finished = false;
   function finish(save) {
     if (finished) return;
@@ -340,6 +366,7 @@ ${withCamera ? `<div class="card pad m16" style="margin-top:10px">
     try { wake?.release(); } catch { /* ignore */ }
     run.restarts = listener.restarts;
     run.heardWords = listener.heardCount;
+    noteHeard();
     if (active?.run === run) active = null;
     clearDraft();
     if (save) {

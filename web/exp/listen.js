@@ -10,6 +10,7 @@ export const speechSupported = () => !!(window.SpeechRecognition || window.webki
 export function createListener({ onWords, onStatus, onFatal }) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null, running = false, finals = [], heardCount = 0, restarts = 0, lastStart = 0, restartTimer = 0;
+  let lastWords = [], lastError = null, errorAt = 0, errorCount = 0;
 
   function begin() {
     rec = new SR();
@@ -25,9 +26,12 @@ export function createListener({ onWords, onStatus, onFatal }) {
         else interim += ' ' + t;
       }
       if (finals.length > 400) finals = finals.slice(-200);
-      onWords([...finals, ...interim.split(/\s+/).filter(Boolean)]);
+      const all = [...finals, ...interim.split(/\s+/).filter(Boolean)];
+      if (all.length) lastWords = all.slice(-40);
+      onWords(all);
     };
     rec.onerror = (e) => {
+      if (e.error !== 'no-speech' && e.error !== 'aborted') { lastError = e.error; errorAt = Date.now(); errorCount++; }
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         running = false;
         onFatal('The microphone is blocked. Tap the lock icon next to the web address, allow the microphone, and try again.');
@@ -36,6 +40,11 @@ export function createListener({ onWords, onStatus, onFatal }) {
       } else if (e.error === 'audio-capture') {
         running = false;
         onFatal('No microphone found, or another app is using it.');
+      } else if (e.error === 'language-not-supported') {
+        running = false;
+        onFatal("This phone's Chrome can't listen in Hebrew.");
+      } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+        onStatus(`Listening had a problem (${e.error}). Trying again…`);
       }
       // 'no-speech' and 'aborted' are normal: it restarts on 'end'
     };
@@ -50,7 +59,10 @@ export function createListener({ onWords, onStatus, onFatal }) {
   }
   function safeStart() {
     lastStart = Date.now();
-    try { rec.start(); onStatus('Listening…'); } catch { /* already started */ }
+    try {
+      rec.start();
+      if (Date.now() - errorAt > 6000) onStatus('Listening…'); // leave a problem message up long enough to read
+    } catch { /* already started */ }
   }
   return {
     start() { running = true; finals = []; heardCount = 0; restarts = 0; begin(); },
@@ -63,5 +75,9 @@ export function createListener({ onWords, onStatus, onFatal }) {
     get restarts() { return restarts; },
     /** final (not guessed) words heard in this run */
     get heardCount() { return heardCount; },
+    /** the last ~40 words heard (final or guessed), to see what it understood */
+    get lastWords() { return lastWords; },
+    get lastError() { return lastError; },
+    get errorCount() { return errorCount; },
   };
 }
