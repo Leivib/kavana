@@ -199,7 +199,7 @@ a.c { min-height: 34px; }
 .row { display: flex; align-items: center; gap: 12px; }
 .spread { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .listrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; min-height: 52px; }
-.listrow > span:first-child { flex: 1 0 auto !important; white-space: nowrap; }
+.listrow > span:first-child:not(:only-child) { flex: 1 0 auto !important; white-space: nowrap; }
 .listrow > span.muted { text-align: right; margin-left: auto; }
 .listrow + .listrow { border-top: 1px solid var(--border); }
 .progress { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; margin-top: 10px; }
@@ -271,3 +271,4 @@ a.c { min-height: 34px; }
 .welcome .btn { margin-top: 18px; }
 
 .title-center.tappable{cursor:pointer}
+.samplebar { display: block; width: 100%; border: 0; background: var(--orange); color: #111; font: 800 13px/1.2 inherit; font-family: inherit; padding: 9px 12px; text-align: center; cursor: pointer; flex: none; }

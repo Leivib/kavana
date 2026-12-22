@@ -4,7 +4,8 @@
 import { esc, backBar, toast, confirmSheet } from '../ui.js';
 import { guessTefillah } from '../core/sessions.js';
 import { findPosition, lineText, snapWord, agrees, tally } from '../exp/match.js';
-import { loadRuns, addRun, deleteRun, scoreOf, scoreText, exportRuns } from '../exp/runs.js';
+import { loadRuns, addRun, deleteRun, scoreOf, scoreText, exportRuns, saveDraft, clearDraft, recoverDraft } from '../exp/runs.js';
+import { isNativeApp } from '../ble.js';
 import { loadTefillah } from '../exp/text.js';
 import { speechSupported, createListener } from '../exp/listen.js';
 import { createCamera } from '../exp/camera.js';
@@ -47,6 +48,7 @@ const css = `<style>
 </style>`;
 
 export function render() {
+  if (recoverDraft()) setTimeout(() => toast('Saved a test that was cut off last time.'), 300);
   return {
     html: `<div class="screen xp">${css}${backBar('Experiments', 'Tests for a possible new pen', undefined, '#/settings')}<div class="scroll"><div id="xp"></div></div></div>`,
     mount(root) {
@@ -74,7 +76,7 @@ function runLine(r) {
   const how = r.kind === 'camera' ? 'Camera' : r.kind === 'both' ? `Both, ${HOW[r.how]?.toLowerCase() || ''}` : HOW[r.how] || '';
   const fing = r.kind === 'both' && r.fingerTaps?.length ? (() => { const f = tally(r.fingerTaps); return ` · finger word right ${f.right} of ${f.n}`; })() : '';
   const extra = fing + (r.kind !== 'camera' && r.durationSec > 0 && Number.isFinite(r.noMatchSec)
-    ? ` · showed a place ${Math.max(0, Math.round(100 - (r.noMatchSec / r.durationSec) * 100))}% of the time` : '');
+    ? ` · showed some place (right or wrong) ${Math.max(0, Math.round(100 - (r.noMatchSec / r.durationSec) * 100))}% of the time` : '');
   return `<div class="run"><div class="grow"><div class="lbl sm">${esc(when)} · ${esc(how)} · ${esc(r.tefillah || '')}</div>
 <div class="muted" style="font-size:13px;margin-top:2px">${t.n ? `Right ${t.right} of ${t.n} (${t.pct}%)` : 'No answers'}${esc(extra)}</div></div>
 <button class="btn small danger" data-del="${esc(r.id)}" aria-label="Delete this run">Delete</button></div>`;
@@ -83,12 +85,13 @@ function runLine(r) {
 function card(kind, steps, extra) {
   const runs = loadRuns().filter((r) => r.kind === kind).reverse();
   const needsSpeech = kind !== 'camera';
-  const noSpeech = needsSpeech && !speechSupported();
+  const inApp = isNativeApp(); // the installed app has no camera or microphone permission
+  const noSpeech = inApp || (needsSpeech && !speechSupported());
   return `<div class="card pad m16" style="margin-top:14px">
 <h2>${KIND[kind]}</h2>
 <ol class="steps3">${steps.map((s) => `<li>${s}</li>`).join('')}</ol>
 ${extra || ''}
-${noSpeech ? '<p class="warn">Open this page in Chrome to use the audio test.</p>' : ''}
+${noSpeech ? `<p class="warn">${inApp ? 'Open kavana.leivib.workers.dev in Chrome to use the tests.' : 'Open this page in Chrome to use the audio test.'}</p>` : ''}
 <button class="btn primary block" data-start="${kind}" style="margin-top:12px;min-height:56px;font-size:17px" ${noSpeech ? 'disabled' : ''}>Start</button>
 <div class="score">${esc(scoreText(scoreOf(kind)))}</div>
 ${runs.length ? `<div style="margin-top:8px">${runs.slice(0, 20).map(runLine).join('')}</div>` : '<p class="hint">No saved runs yet.</p>'}
@@ -110,7 +113,7 @@ ${card('audio', [
     'Pick the tefillah and "Out loud" or "Quietly" above, then tap Start.',
     'Daven or read from your Tehillas Hashem with the phone near you. The screen shows the part and the line it thinks you are on.',
     'Every so often, glance at it and tap Right or Wrong. Tap Stop when you finish.',
-  ], '<p class="hint">Chrome sends the sound to Google to turn it into words.</p>')}
+  ], '<p class="hint">Chrome sends the sound to Google to turn it into words, including voices near you.</p>')}
 ${card('camera', [
     'Pick the tefillah above, tap Start, and let the phone use the camera.',
     'Hold the phone over your siddur. Put your pointing finger just under a word and tap "What word is my finger on?"',
@@ -120,7 +123,7 @@ ${card('both', [
     'Prop the phone up so the camera sees your siddur. Pick the tefillah and how you will say it above, then tap Start.',
     'Daven with your finger under the words. The screen shows what it heard, the word under your finger, and "Both agree" when they match.',
     'Every so often, glance at it and tap Right or Wrong. Tap Stop when you finish.',
-  ], '<p class="hint">Uses the microphone and the camera at the same time. Chrome sends the sound to Google to turn it into words.</p>')}
+  ], '<p class="hint">Uses the microphone and the camera at the same time. Chrome sends the sound to Google to turn it into words, including voices near you.</p>')}
 <div class="m16" style="margin-top:16px"><button class="btn block" data-export>Export results</button>
 <p class="hint">Saves all test runs to a file so they can be studied.</p></div>`;
   lastResult = null;
@@ -225,7 +228,7 @@ ${withCamera ? `<div class="card pad m16" style="margin-top:10px">
 </div>` : ''}
 <div class="m16"><p class="status" id="st">Starting…</p>
 <button class="btn block" data-stop style="margin-top:10px;min-height:56px">Stop and save</button>
-<p class="hint">Chrome sends the sound to Google to turn it into words.</p></div>`;
+<p class="hint">Chrome sends the sound to Google to turn it into words, including voices near you.</p></div>`;
   const $ = (s) => box.querySelector(s);
   const setStatus = (t) => { const el = $('#st'); if (el) el.textContent = t; };
 
@@ -338,6 +341,7 @@ ${withCamera ? `<div class="card pad m16" style="margin-top:10px">
     run.restarts = listener.restarts;
     run.heardWords = listener.heardCount;
     if (active?.run === run) active = null;
+    clearDraft();
     if (save) {
       if (!addRun(run)) toast("Couldn't save: the phone's storage for this page is full. Export and delete old runs.");
       lastResult = run;
@@ -355,6 +359,7 @@ ${withCamera ? `<div class="card pad m16" style="margin-top:10px">
       if (tap.agree !== null) { run.bothSeenCount++; if (tap.agree) run.agreeCount++; }
     }
     run.taps.push(tap);
+    saveDraft(run);
     b.animate?.([{ transform: 'scale(.96)' }, { transform: 'scale(1)' }], { duration: 160 });
     show();
   }));
@@ -431,6 +436,7 @@ async function startCamera(box) {
     cam.stop();
     try { wake?.release(); } catch { /* ignore */ }
     if (active?.run === run) active = null;
+    clearDraft();
     if (save) {
       if (!addRun(run)) toast("Couldn't save: the phone's storage for this page is full. Export and delete old runs.");
       lastResult = run;
@@ -471,6 +477,7 @@ async function startCamera(box) {
   });
   box.querySelectorAll('[data-yn]').forEach((b) => b.addEventListener('click', () => {
     if (!res) return;
+    setTimeout(() => saveDraft(run), 0);
     run.taps.push({
       t: run.durationSec, right: b.dataset.yn === '1', raw: res.raw, ocrConf: res.conf, ocrMs: res.ms,
       snapped: res.sn?.text ?? null, section: res.sn ? index.sections[res.sn.s].key : null, line: res.sn ? res.sn.l + 1 : null,

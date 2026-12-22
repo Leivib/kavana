@@ -66,6 +66,13 @@ async function show({ keepScroll = false } = {}) {
   currentMod = mod;
   const sc = app.querySelector('.scroll');
   if (sc && prevScroll) sc.scrollTop = prevScroll;
+  if (localStorage.getItem('kv_sample') === '1' && r.name !== 'experiments') {
+    const bar = document.createElement('button');
+    bar.className = 'samplebar';
+    bar.textContent = 'Sample week, not your davening. Tap to turn off.';
+    bar.addEventListener('click', () => { localStorage.removeItem('kv_sample'); location.replace(location.pathname + '#/today'); location.reload(); });
+    app.querySelector('.screen')?.prepend(bar);
+  }
   try { cleanup = view.mount?.(app) || null; } catch (e) { console.error(e); }
   if (!keepScroll) app.querySelector('h1, h2, .cap')?.closest('.screen')?.focus?.();
 }

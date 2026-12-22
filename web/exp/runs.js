@@ -33,7 +33,20 @@ export function scoreOf(kind) {
 
 export function scoreText(t) {
   if (!t.n) return 'No answers yet';
-  return `Right ${t.right} of ${t.n} time${t.n === 1 ? '' : 's'} (${t.pct}%)`;
+  return `Right ${t.right} of ${t.n} time${t.n === 1 ? '' : 's'} (${t.pct}%)${t.n < 30 ? ' · too few answers to judge yet' : ''}`;
+}
+
+// A run in progress is kept after every answer, so it survives Chrome closing the page.
+const DRAFT = 'kv_exp_draft';
+export function saveDraft(run) { try { localStorage.setItem(DRAFT, JSON.stringify(run)); } catch { /* ignore */ } }
+export function clearDraft() { try { localStorage.removeItem(DRAFT); } catch { /* ignore */ } }
+/** A run cut off last time (page closed mid-run) is saved now. Returns true if one was found. */
+export function recoverDraft() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch { /* ignore */ }
+  clearDraft();
+  if (r && (r.taps?.length || r.durationSec >= 30)) { r.cutOff = true; addRun(r); return true; }
+  return false;
 }
 
 export function exportRuns() {

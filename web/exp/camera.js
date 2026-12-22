@@ -5,7 +5,9 @@ const MP_VER = '1.5.0'; // pinned: the version checked on 2026-12-21
 const MP_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/vision_bundle.mjs`;
 const MP_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/wasm`;
 const HAND_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+// pinned to one exact version, and the browser checks the file is exactly that one
+const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const TESS_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
 
 let tessScript = null;
 function loadTesseract() {
@@ -13,6 +15,8 @@ function loadTesseract() {
   tessScript ||= new Promise((ok, fail) => {
     const s = document.createElement('script');
     s.src = TESS_URL;
+    s.integrity = TESS_SRI;
+    s.crossOrigin = 'anonymous';
     s.onload = () => ok(window.Tesseract);
     s.onerror = () => { tessScript = null; fail(new Error("Couldn't download the word reader. Are you online?")); };
     document.head.appendChild(s);

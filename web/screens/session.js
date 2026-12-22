@@ -147,7 +147,7 @@ export function render(params) {
     vsLine = `<div style="font-size:12px;font-weight:800;color:var(--muted)">Not counted</div>`;
   }
 
-  const row = (ic, label, val, arr, valStyle = '') => val === '–' ? '' :
+  const row = (ic, label, val, arr, valStyle = '') => (val === '–' || val === '') ? '' :
     `<div class="mrow">${ic}<div class="lbl" style="flex:1">${label}</div><div class="val" style="${valStyle}">${val}</div>${arr}</div>`;
 
   const pickTef = !s.tefillah

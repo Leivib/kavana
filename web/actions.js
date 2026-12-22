@@ -50,6 +50,10 @@ export async function runSync() {
   if (busy) return;
   busy = true;
   try {
+    if (store.demo && localStorage.getItem('kv_sample') === '1') {
+      toast('Sample week is on. Turn it off at the top of the screen to sync your pen.', 5000);
+      return;
+    }
     if (store.demo) {
       banner('Connecting to the pen… (demo)');
       await sleep(700);
