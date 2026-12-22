@@ -11,6 +11,10 @@ Last updated: 2026-12-22.
 other stuff, and I can double tap where I didn't understand." The camera is only for when I want
 to concentrate on one section or learn the meaning of the words. Don't lose sight of the goal.
 
+In short, every davening answers: **Was I focused? Did I space out? Did I start talking or get
+disturbed?** Plus: **what do I want to work on** (meaning of the words, deeper meaning), and
+see all of it **every day and every week** (Today and Week screens).
+
 | What he wants | What can tell it | Where it stands |
 |---|---|---|
 | Where I spaced out | Pen: stopped pointing for 20+ s mid-davening (a still pen, not a wandering mind; standing for Kaddish/Kedusha can look the same) | Detected; shown as dots on the focus chart (when), and placed in a section but the section is **not shown on screen yet** (where). 20 s is a guess until checked against his notes. |
