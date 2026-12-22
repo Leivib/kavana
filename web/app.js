@@ -7,7 +7,8 @@ import { startAutoBackup, pullInbox } from './backup.js';
 import { api } from './api.js';
 import { toast } from './ui.js';
 
-const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+// sample data: ?demo=1, or the "Show sample week" switch in Settings (real data is untouched)
+const DEMO = new URLSearchParams(location.search).get('demo') === '1' || localStorage.getItem('kv_sample') === '1';
 
 const ROUTES = {
   today: () => import('./screens/today.js'),
@@ -20,6 +21,8 @@ const ROUTES = {
   sync: () => import('./screens/aftersync.js'),
   marks: () => import('./screens/marks.js'),
   read: () => import('./screens/reader.js'),
+  // separate test page: loaded only when opened, shares nothing with the pen code
+  experiments: () => import('./screens/experiments.js'),
 };
 
 function parseHash() {
@@ -95,7 +98,7 @@ async function start() {
     pullInbox(api.ingest).then((n) => { if (n) { refresh(); toast(`Added ${n} recording${n > 1 ? 's' : ''} synced in the background.`); } }).catch((e) => console.warn('inbox', e));
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('sw', e));
   } else {
-    toast('Demo mode: sample data, nothing is saved.');
+    toast(localStorage.getItem('kv_sample') === '1' ? 'Showing a sample week. Turn it off in Settings to see yours.' : 'Demo mode: sample data, nothing is saved.');
   }
 }
 start();

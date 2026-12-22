@@ -133,7 +133,7 @@ async function next(box) {
   if (nk !== 'result') { S.phases[nk] = [S.t]; draw(box); return; }
   clearInterval(S.timer);
   if (S.demo) {
-    S.result = { ok: true, demo: true, plain: ['Demo mode: no pen was used, so there are no real numbers to show.'] };
+    S.result = { ok: true, demo: true, plain: ['Sample week is on: no pen was used, so there are no real numbers to show.'] };
     draw(box);
     return;
   }

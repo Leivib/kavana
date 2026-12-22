@@ -26,7 +26,7 @@ function storageText(p) {
     return h >= 2 ? `About ${Math.round(h)} hours of davening` : `About ${Math.round(p.cap)} minutes of davening`;
   }
   if (ok(p.free)) return `${Math.round(p.free / 1024)} KB free`;
-  return '–';
+  return 'Sync to see';
 }
 
 export function render(params, q = {}) {
@@ -47,7 +47,7 @@ ${backBar('Settings', '', undefined, '#/today')}
 
 <div class="card pad" style="margin-top:14px">
 <div class="cap">Your data</div>
-${demo ? '<p class="hint">Demo mode: nothing is saved.</p>' : ''}
+${demo ? '<p class="hint" style="color:var(--orange)">Showing the sample week. Your real data is safe; turn off "Show sample week" below to see it.</p>' : ''}
 <p class="hint" style="margin-top:6px">Everything is saved on this phone. No account, no key. Make a backup now and then, so clearing the phone or Chrome doesn't lose it.</p>
 <p class="hint" id="dataCounts"></p>
 <p class="hint">${localStorage.getItem('kv_persist') === '1' ? 'Protected: the phone will not clear it to make room.' : localStorage.getItem('kv_persist') === '0' ? 'Not protected yet: the phone could clear it if space runs very low. Installing Kavana to the home screen usually fixes this.' : ''}</p>
@@ -71,10 +71,10 @@ ${demo ? '<p class="hint">Demo mode: nothing is saved.</p>' : ''}
 <div class="card pad" style="margin-top:12px">
 <div class="cap">Pen</div>
 ${ble ? '' : '<p class="hint" style="color:var(--orange)">This browser has no Bluetooth. Open Kavana in Chrome on your Android phone to set up and sync the pen.</p>'}
-<div class="listrow"><span style="flex:1;font-weight:700">Battery</span><span class="muted" style="font-weight:700" id="pBat">${ok(p.bat) ? p.bat + '%' : '–'}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Battery</span><span class="muted" style="font-weight:700" id="pBat">${ok(p.bat) ? p.bat + '%' : 'Sync to see'}</span></div>
 <div class="listrow"><span style="flex:1;font-weight:700">Room left on the pen</span><span class="muted" style="font-weight:700" id="pRoom">${esc(storageText(p))}</span></div>
-<div class="listrow"><span style="flex:1;font-weight:700">Last sync</span><span class="muted" style="font-weight:700" id="pSync">${ok(p.lastSync) ? esc(ago(p.lastSync)) : '–'}</span></div>
-<div class="listrow"><span style="flex:1;font-weight:700">Pen software</span><span class="muted" style="font-weight:700;text-align:right" id="pFw">${p.fw ? esc(p.fw) + (p.fw !== FIRMWARE_VERSION ? ' · update: tap Set up pen' : '') : '–'}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Last sync</span><span class="muted" style="font-weight:700" id="pSync">${ok(p.lastSync) ? esc(ago(p.lastSync)) : 'Never'}</span></div>
+<div class="listrow"><span style="flex:1;font-weight:700">Pen software</span><span class="muted" style="font-weight:700;text-align:right" id="pFw">${p.fw ? esc(p.fw) + (p.fw !== FIRMWARE_VERSION ? ' · update: tap Set up pen' : '') : 'Set up pen to see'}</span></div>
 <div class="listrow" id="queueRow" hidden><span style="flex:1;font-weight:700">Waiting to upload</span><span class="muted" style="font-weight:700" id="queueN"></span></div>
 <button class="btn primary block" id="sync" style="margin-top:8px" ${ble || demo ? '' : 'disabled'}>Sync now</button>
 <button class="btn block" id="setup" style="margin-top:10px" ${ble ? '' : 'disabled'}>Set up pen</button>
@@ -89,10 +89,18 @@ ${isNativeApp() ? `<div class="listrow" style="margin-top:6px"><div style="flex:
 </div>
 
 <div class="card pad" style="margin-top:12px">
+<div class="cap">Experiments</div>
+<p class="hint">Try an audio or camera version of Kavana. Separate from the pen; it can't change your recordings.</p>
+<a class="btn block" href="#/experiments" style="margin-top:10px">Open experiments</a>
+</div>
+
+<div class="card pad" style="margin-top:12px">
 <div class="cap">Look</div>
 <div class="seg" style="margin-top:10px" role="group" aria-label="Look">
 ${['dark', 'light'].map((t) => `<button data-theme-pick="${t}" aria-pressed="${(localStorage.getItem('kv_theme') === 'light' ? 'light' : 'dark') === t}">${t === 'dark' ? 'Dark' : 'Light'}</button>`).join('')}
 </div>
+<div class="listrow" style="margin-top:14px;border:0;padding:0"><div style="flex:1"><div class="lbl">Show sample week</div><div class="hint" style="margin:2px 0 0">Fills the app with made-up davening to see the design. Your real data comes back when you turn it off.</div></div>
+<button class="toggle-hit" id="sample" role="switch" aria-checked="${localStorage.getItem('kv_sample') === '1'}" aria-label="Show sample week"><span class="toggle" aria-checked="${localStorage.getItem('kv_sample') === '1'}"></span></button></div>
 </div>
 
 <div class="card pad" style="margin-top:12px">
@@ -191,16 +199,20 @@ ${TEFILLOS.map((t) => {
       const showPen = () => {
         if (!root.isConnected || !$('pBat')) return; // the screen was left (e.g. to the sync summary)
         const q = pen();
-        $('pBat').textContent = ok(q.bat) ? q.bat + '%' : '–';
+        $('pBat').textContent = ok(q.bat) ? q.bat + '%' : 'Sync to see';
         $('pRoom').textContent = storageText(q);
-        $('pSync').textContent = ok(q.lastSync) ? ago(q.lastSync) : '–';
-        $('pFw').textContent = q.fw ? q.fw + (q.fw !== FIRMWARE_VERSION ? ' · update: tap Set up pen' : '') : '–';
+        $('pSync').textContent = ok(q.lastSync) ? ago(q.lastSync) : 'Never';
+        $('pFw').textContent = q.fw ? q.fw + (q.fw !== FIRMWARE_VERSION ? ' · update: tap Set up pen' : '') : 'Set up pen to see';
       };
       $('sync').addEventListener('click', async () => { await runSync(); showPen(); });
 
       // from the welcome card: go straight to setting up the pen
       if (q.setup && !demo) setTimeout(() => { history.replaceState(null, '', '#/settings'); $('setup').scrollIntoView({ block: 'center' }); $('setup').click(); }, 150);
 
+      root.querySelector('#sample')?.addEventListener('click', () => {
+        if (localStorage.getItem('kv_sample') === '1') localStorage.removeItem('kv_sample'); else localStorage.setItem('kv_sample', '1');
+        location.replace(location.pathname + '#/today'); location.reload();
+      });
       root.querySelectorAll('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => {
         window.kvSetTheme?.(b.dataset.themePick);
         root.querySelectorAll('[data-theme-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -214,12 +226,12 @@ ${TEFILLOS.map((t) => {
               const r = await KavanaBle.lastAutoSync();
               const at = r?.lastMs ?? r?.ms ?? r?.atMs ?? r?.time;
               const waiting = r?.waiting ?? r?.pending ?? r?.queued;
-              if (ok(at) || ok(waiting)) msg.textContent = `Last automatic sync: ${ok(at) ? ago(at) : 'not yet'}${ok(waiting) ? `, ${waiting} waiting to upload` : ''}`;
+              if (ok(at) || ok(waiting)) msg.textContent = `Last automatic sync: ${ok(at) ? ago(at) : 'none so far'}${ok(waiting) ? `, ${waiting} waiting to upload` : ''}`;
             } catch { /* keep the help text */ }
           };
           showLast();
           $('auto').addEventListener('click', async (e) => {
-            if (demo) { toast('Demo mode: nothing is turned on.'); return; }
+            if (demo) { toast('Sample week is on: nothing is turned on.'); return; }
             const b = e.currentTarget;
             const on = b.getAttribute('aria-checked') !== 'true';
             b.disabled = true;
@@ -252,7 +264,7 @@ ${TEFILLOS.map((t) => {
       }
 
       $('setup').addEventListener('click', async () => {
-        if (demo) { toast('Demo mode: the pen is not touched.'); return; }
+        if (demo) { toast('Sample week is on: the pen is not touched. Turn it off in Settings first.'); return; }
         const yes = await confirmSheet('Set up the pen?', 'This puts the Kavana software on the pen. Recordings and your calibration stay on the pen, but sync first to be safe.', 'Set up');
         if (!yes) return;
         const btn = $('setup');
@@ -294,7 +306,7 @@ ${TEFILLOS.map((t) => {
         const on = b.getAttribute('aria-checked') !== 'true';
         b.setAttribute('aria-checked', String(on));
         b.firstElementChild.setAttribute('aria-checked', String(on));
-        if (demo) { store.demoPen.cfg = { ...store.demoPen.cfg, gyro: on ? 0 : 1 }; toast('Demo mode: nothing sent.'); return; }
+        if (demo) { store.demoPen.cfg = { ...store.demoPen.cfg, gyro: on ? 0 : 1 }; toast('Sample week is on: nothing sent.'); return; }
         queueCfg({ gyro: on ? 0 : 1 });
         try {
           toast((await applyPendingCfg()) ? 'Sent to the pen.' : 'Will be sent to the pen the next time it connects (Sync now).');

@@ -54,7 +54,9 @@ ${have.map(([i, v]) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" 
 export function render(params, q) {
   const todayKey = dayKey(Date.now());
   const thisWeek = weekStart(todayKey);
-  let wk = q.w && /^\d{4}-\d{2}-\d{2}$/.test(q.w) ? weekStart(q.w) : thisWeek;
+  // sample week: open on the last full week so the grid is filled (this week has only started)
+  const sampleStart = store.demo && keyToDate(todayKey).getDay() < 4 ? addDays(thisWeek, -7) : thisWeek;
+  let wk = q.w && /^\d{4}-\d{2}-\d{2}$/.test(q.w) ? weekStart(q.w) : sampleStart;
   if (wk > thisWeek) wk = thisWeek;
   const isThis = wk === thisWeek;
   const avg = weekAvg(wk);
@@ -73,10 +75,10 @@ export function render(params, q) {
       if (s) {
         const p = s.excluded ? null : metricsOf(s).focusPct;
         const ring = isToday ? ';box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--text)' : '';
-        return `<a class="c" href="#/session/${encodeURIComponent(s.id)}" style="${cellStyle(p)}${ring}" aria-label="${TNAME[t]} ${esc(k)}: ${ok(p) ? Math.round(p) + ' percent' : 'no score'}">${ok(p) ? Math.round(p) : '–'}</a>`;
+        return `<a class="c" href="#/session/${encodeURIComponent(s.id)}" style="${cellStyle(p)}${ring}" aria-label="${TNAME[t]} ${esc(k)}: ${ok(p) ? Math.round(p) + ' percent' : 'no score'}">${ok(p) ? Math.round(p) : ''}</a>`;
       }
-      if (k > todayKey || (isToday && nowH < END[t])) return `<div class="c" style="border:1px dashed var(--faint)" aria-label="${TNAME[t]} ${esc(k)}: not yet"></div>`;
-      return `<div class="c" style="background:var(--track);color:var(--faint)" aria-label="${TNAME[t]} ${esc(k)}: not recorded">–</div>`;
+      if (k > todayKey || (isToday && nowH < END[t])) return `<div class="c" style="border:1px dashed var(--faint)" aria-label="${TNAME[t]} ${esc(k)}: coming up"></div>`;
+      return `<div class="c" style="background:var(--track);color:var(--faint)" aria-label="${TNAME[t]} ${esc(k)}: not recorded"></div>`;
     }).join('');
     return `<div class="lbl sm">${TNAME[t]}</div>${cells}`;
   }).join('');
@@ -92,7 +94,7 @@ export function render(params, q) {
 <div class="bar"><div style="${good ? 'left' : 'right'}:50%;width:${w}%;background:${good ? 'var(--cell-green)' : 'var(--orange)'}"></div></div></div>`;
       }).join('')}</div>`
     : `<p class="hint" style="margin:6px 2px 10px">After each sync you answer 3 quick questions. After a few davenings you'll see which ones help.</p>
-<div style="display:flex;flex-direction:column;gap:6px">${['Davened with a minyan', 'In bed before 11', 'Phone before davening'].map((l) => `<div class="imp"><div class="spread"><span class="lbl sm" style="color:var(--muted)">${l}</span><span style="font-size:13px;font-weight:800;color:var(--faint)">–</span></div><div class="bar"></div></div>`).join('')}</div>`;
+<div style="display:flex;flex-direction:column;gap:6px">${['Davened with a minyan', 'In bed before 11', 'Phone before davening'].map((l) => `<div class="imp"><div class="spread"><span class="lbl sm" style="color:var(--muted)">${l}</span></div><div class="bar"></div></div>`).join('')}</div>`;
 
   const html = `<div class="screen">
 <div class="topbar" style="justify-content:center">

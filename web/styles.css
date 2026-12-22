@@ -70,7 +70,7 @@ input, select, textarea { font: inherit; color: var(--text); }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 8px; }
 [hidden] { display: none !important; }
 
-.cap { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 800; }
+.cap { font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 700; }
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
 .blue { color: var(--blue); }
@@ -198,7 +198,9 @@ a.c { min-height: 34px; }
 .hint { font-size: 13px; color: var(--muted); font-weight: 600; line-height: 1.45; margin-top: 8px; }
 .row { display: flex; align-items: center; gap: 12px; }
 .spread { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.listrow { display: flex; align-items: center; gap: 12px; padding: 12px 0; min-height: 52px; }
+.listrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 12px 0; min-height: 52px; }
+.listrow > span:first-child { flex: 1 0 auto !important; white-space: nowrap; }
+.listrow > span.muted { text-align: right; margin-left: auto; }
 .listrow + .listrow { border-top: 1px solid var(--border); }
 .progress { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; margin-top: 10px; }
 .progress > div { height: 100%; background: var(--blue); width: 0; transition: width .2s; }

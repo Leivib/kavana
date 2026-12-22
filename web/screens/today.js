@@ -3,10 +3,7 @@ import * as core from '../core.js';
 import { configured } from '../api.js';
 import { penInfo } from '../pen.js';
 import { runSync } from '../actions.js';
-import {
-  esc, ok, TEFILLOS, TNAME, ringSvg, icon, navBar, dayKey, addDays, dayLabel, timeRange, clock, ago,
-  chipStyle, weekStart, keyToDate, toast,
-} from '../ui.js';
+import { esc, ok, TEFILLOS, TNAME, ringSvg, icon, navBar, dayKey, addDays, dayLabel, timeRange, clock, ago, chipStyle, weekStart, keyToDate, toast, TEF_COLOR, tefChipStyle } from '../ui.js';
 
 // Rough latest times; used only to decide whether a tefillah is still "up next" today.
 const WINDOW_END_H = { shacharis: 12, mincha: 19.5, maariv: 24 };
@@ -68,9 +65,9 @@ function ringCell(tef, s, upNext) {
   } else if (!s && upNext) {
     inner = `<div class="in"><span style="font-size:13px;font-weight:700;color:var(--muted)">Up next</span>${upNext.time ? `<span style="font-size:15px;font-weight:800;margin-top:2px">${esc(upNext.time)}</span>` : ''}</div>`;
   } else {
-    inner = s && s.excluded ? `<div class="in"><span style="font-size:13px;font-weight:700;color:var(--muted)">Not scored</span></div>` : `<div class="in" style="font-size:22px;font-weight:800;color:var(--faint)">–</div>`;
+    inner = s && s.excluded ? `<div class="in"><span style="font-size:13px;font-weight:700;color:var(--muted)">Not scored</span></div>` : `<div class="in"><span style="font-size:13px;font-weight:700;color:var(--muted)">${s ? 'No score' : 'Not recorded'}</span></div>`;
   }
-  const body = `<div class="ring" style="width:104px;height:104px">${ringSvg(104, s && !s.excluded ? pct : null)}${inner}</div>
+  const body = `<div class="ring" style="width:104px;height:104px">${ringSvg(104, s && !s.excluded ? pct : null, TEF_COLOR[tef])}${inner}</div>
 <div class="lbl" style="margin-top:10px;${ok(pct) ? '' : 'color:var(--muted)'}">${TNAME[tef]}</div>`;
   const label = ok(pct) ? `${TNAME[tef]}: ${Math.round(pct)} percent` : s ? `${TNAME[tef]}: no score yet` : upNext ? `${TNAME[tef]}: up next` : `${TNAME[tef]}: nothing recorded`;
   return s
@@ -96,7 +93,7 @@ function sessionRow(s) {
   if (s.excluded) subParts.push('Not counted');
   if (s.label) subParts.push('Labeled');
   return `<a class="dayrow" href="#/session/${encodeURIComponent(s.id)}">
-<div class="chip" style="${chipStyle(pct)}">${ok(pct) ? Math.round(pct) + '%' : '–'}</div>
+<div class="chip" style="${tefChipStyle(s.tefillah, pct)}">${ok(pct) ? Math.round(pct) + '%' : s.excluded ? '<span style="font-size:11px">Not scored</span>' : '<span style="font-size:11px">Pick</span>'}</div>
 <div style="flex:1;min-width:0"><div class="lbl">${esc(name)}</div><div class="rowsub">${esc(subParts.join(' · '))}</div></div>
 ${icon.right()}
 </a>`;
@@ -167,7 +164,7 @@ export function render(params, q) {
   <button class="penstat" data-act="sync" aria-label="${esc(penAria)}">${icon.pen(dot)}${esc(penLabel)}</button>
 </div>
 <div class="scroll">
-<div class="cap brand">KAVANA</div>
+
 ${store.error && !store.demo ? `<div class="hint" style="text-align:center;margin:6px 20px 0">Showing saved data. ${esc(store.error)}</div>` : ''}
 ${firstDay ? '' : `<div class="rings">${TEFILLOS.map((t) => ringCell(t, byTef[t], upNext?.tef === t ? upNext : null)).join('')}</div>`}
 ${setup ? `<div class="card m16 coach"><div style="flex:1"><h3>One step to finish</h3><p>Type your personal key in Settings once, so your davening is saved and shows up here.</p>
@@ -180,9 +177,9 @@ ${unconfirmed ? `<a class="checkbtn" href="#/marks?d=${k}" aria-label="${unconfi
 ${!setup && !coachMsg && unconfirmed ? `<a class="card m16 coach" href="#/marks?d=${k}"><div style="flex:1"><h3>${unconfirmed} mark${unconfirmed > 1 ? 's' : ''} to check</h3><p>Tell the app where you were when you double-tapped.</p></div>${icon.right()}</a>` : ''}
 ${firstDay ? '' : `<div class="m16 grid2" style="margin-top:12px">
   <div class="card pad"><div class="cap muted">Streak</div>
-  <div class="row" style="gap:8px;margin-top:8px">${st > 0 ? `<span class="bignum">${st}</span><span style="font-size:13px;font-weight:700;color:var(--green)">day${st > 1 ? 's' : ''} in a row</span>` : `<span class="bignum faint">–</span><span style="font-size:13px;font-weight:700;color:var(--muted)">not yet</span>`}</div></div>
+  <div class="row" style="gap:8px;margin-top:8px">${st > 0 ? `<span class="bignum">${st}</span><span style="font-size:13px;font-weight:700;color:var(--green)">day${st > 1 ? 's' : ''} in a row</span>` : `<span class="bignum">0</span><span style="font-size:13px;font-weight:700;color:var(--muted)">days in a row</span>`}</div></div>
   <a class="card pad" href="#/words" style="color:var(--text)"><div class="cap muted spread" style="gap:4px;white-space:nowrap">Words to learn${icon.chev()}</div>
-  <div class="row" style="gap:8px;margin-top:8px">${words.length ? `<span class="bignum blue">${wordsWeek || words.length}</span><span style="font-size:13px;font-weight:700;color:var(--muted)">${wordsWeek ? 'this week' : 'saved'}</span>` : `<span class="bignum faint">–</span><span style="font-size:13px;font-weight:700;color:var(--muted)">none yet</span>`}</div></a>
+  <div class="row" style="gap:8px;margin-top:8px">${words.length ? `<span class="bignum blue">${wordsWeek || words.length}</span><span style="font-size:13px;font-weight:700;color:var(--muted)">${wordsWeek ? 'this week' : 'saved'}</span>` : `<span class="bignum blue">0</span><span style="font-size:13px;font-weight:700;color:var(--muted)">saved</span>`}</div></a>
 </div>`}
 ${list.map(suspectCard).join('')}
 ${firstDay ? '' : `<div class="section-head"><h2>My Day</h2><div class="muted" style="font-size:13px;font-weight:700">${esc(dayLabel(k))}</div></div>

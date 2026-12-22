@@ -36,14 +36,20 @@ export function cellStyle(pct) {
 }
 
 /** Ring SVG. size 104 (Today) uses r45/stroke 8, size 190 (detail) r84/stroke 13, as in the design. */
-export function ringSvg(size, pct) {
+// each tefillah has its own color: Shacharis green, Mincha blue, Maariv orange
+export const TEF_COLOR = { shacharis: 'var(--green)', mincha: 'var(--blue)', maariv: 'var(--orange)', Shacharis: 'var(--green)', Mincha: 'var(--blue)', Maariv: 'var(--orange)' };
+export function tefChipStyle(tef, pct) {
+  if (!ok(pct)) return 'background:var(--track);color:var(--muted)';
+  return `background:${TEF_COLOR[tef] || 'var(--green)'};color:var(--on-color)`;
+}
+export function ringSvg(size, pct, color) {
   const big = size >= 150;
   const r = big ? 84 : 45, sw = big ? 13 : 8, c = size / 2;
   const circ = 2 * Math.PI * r;
   let arc = '';
   if (ok(pct) && pct > 0) {
     const len = Math.max(0, Math.min(100, pct)) / 100 * circ;
-    arc = `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${ringColor(pct)}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${circ.toFixed(1)}"></circle>`;
+    arc = `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${color || ringColor(pct)}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${circ.toFixed(1)}"></circle>`;
   }
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${sw}"></circle>${arc}</svg>`;
 }
@@ -113,7 +119,7 @@ export function timeRange(a, b) {
   return `${clock(a, !sameAp)} – ${clock(b)}`;
 }
 export function hm(minutes) {
-  if (!ok(minutes)) return '–';
+  if (!ok(minutes)) return '';
   const m = Math.round(minutes);
   // "5 min", "1 h 05": "0:05" read like five seconds
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;

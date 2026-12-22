@@ -63,7 +63,7 @@ export function render() {
   void counted;
 
   const html = `<div class="screen">
-<div class="topbar"><div style="width:44px"></div><div class="cap" style="letter-spacing:.42em;font-size:13px;font-weight:700">WORDS</div><div style="width:44px"></div></div>
+<div class="topbar"><div style="width:44px"></div><div class="lbl">Words</div><div style="width:44px"></div></div>
 <div class="scroll">
 ${fw ? `<div class="card m16" style="margin-top:18px;padding:16px 18px">
 <div class="cap muted">Focus word of the week</div>
@@ -83,7 +83,7 @@ ${words.length ? words.map((w) => {
     const st = stats[w.id] || {};
     const known = (st.right || 0) - (st.wrong || 0);
     return `<div class="listrow wordrow">
-<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px">${esc(w.en || '–')}</div>
+<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15px">${esc(w.en || '')}</div>
 <div class="rowsub">${esc([w.tefillah && TNAME[w.tefillah], w.section && w.tefillah && sectionInfo(w.tefillah, w.section)?.name, known >= 2 ? 'known' : null].filter(Boolean).join(' · '))}</div></div>
 <div class="he">${esc(w.he)}</div>
 <button class="iconbtn" data-del="${esc(w.id)}" aria-label="Remove ${esc(plainHebrew(w.he) || 'word')}">${icon.close()}</button>

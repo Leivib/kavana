@@ -1,7 +1,7 @@
 import { store, sessionById, metricsOf, historyBefore, marksFor, patchSession, withMetrics } from '../store.js';
 import { sectionInfo } from './marks.js';
 import * as core from '../core.js';
-import { esc, ok, TNAME, TEFILLOS, ringSvg, icon, backBar, timeRange, hm, openSheet, confirmSheet, toast, dayLabel, dayKey } from '../ui.js';
+import { esc, ok, TNAME, TEFILLOS, ringSvg, icon, backBar, timeRange, hm, openSheet, confirmSheet, toast, dayLabel, dayKey, TEF_COLOR } from '../ui.js';
 
 const W = 324;
 
@@ -147,7 +147,7 @@ export function render(params) {
     vsLine = `<div style="font-size:12px;font-weight:800;color:var(--muted)">Not counted</div>`;
   }
 
-  const row = (ic, label, val, arr, valStyle = '') =>
+  const row = (ic, label, val, arr, valStyle = '') => val === '–' ? '' :
     `<div class="mrow">${ic}<div class="lbl" style="flex:1">${label}</div><div class="val" style="${valStyle}">${val}</div>${arr}</div>`;
 
   const pickTef = !s.tefillah
@@ -161,9 +161,9 @@ ${backBar(s.tefillah ? TNAME[s.tefillah] + ' ▾' : 'Davening', sub, `<button cl
 ${pickTef}
 ${(s.storageLimited || s.detect?.storageLimited) ? `<div class="card m16 pad" style="margin-top:12px"><p style="font-size:14px;line-height:1.45;color:var(--muted);margin:0">The pen skipped some movements in this recording (it hit its per-minute limit or ran low on space), so the counts may be a little low. Syncing every day keeps it from running low.</p></div>` : ''}
 ${s.suspect && s.excluded && !s.excludedByUser ? `<div class="card m16 pad" style="margin-top:12px;border-color:var(--orange)"><p style="font-size:14px;line-height:1.45;color:var(--body);margin:0">Not scored: ${esc(s.suspect)}</p><button class="btn small block" data-act="include" style="margin-top:10px">It was davening, score it</button></div>` : ''}
-<div class="ring" style="width:190px;height:190px;margin:10px auto 0">${ringSvg(190, pct)}
-<div class="in"><div class="cap" style="color:var(--muted);letter-spacing:0.3em;font-weight:700">Kavana</div>
-${ok(pct) ? `<div style="font-size:58px;font-weight:800;letter-spacing:-0.03em;line-height:1.05">${Math.round(pct)}<span style="font-size:26px">%</span></div>` : `<div style="font-size:44px;font-weight:800;color:var(--faint);line-height:1.2">–</div>`}
+<div class="ring" style="width:190px;height:190px;margin:10px auto 0">${ringSvg(190, pct, TEF_COLOR[s.tefillah])}
+<div class="in"><div class="cap" style="color:var(--muted)">Kavana</div>
+${ok(pct) ? `<div style="font-size:58px;font-weight:800;letter-spacing:-0.03em;line-height:1.05">${Math.round(pct)}<span style="font-size:26px">%</span></div>` : `<div style="font-size:24px;font-weight:800;color:var(--muted);line-height:1.6">${s.excluded ? 'Not scored' : 'No score'}</div>`}
 ${vsLine}</div></div>
 <div class="card m16 metrics">
 ${row(icon.clock(), 'Time davened', hm(m.minutes), hasBase ? arrow(deltaOf(cmp, m, 'minutes'), true, 1) : '<span class="arr"></span>')}

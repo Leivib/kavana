@@ -35,7 +35,7 @@ export function markCard(m, i) {
   }
   if (m.confirmed) {
     return `<div class="card pad" style="margin-top:10px"><div class="cap muted">${esc(title)}</div>
-<div class="spread" style="margin-top:8px"><div class="row" style="gap:8px;min-width:0">${icon.check('var(--green)')}<span style="font-weight:800">${esc(sec?.name || m.section || '–')}</span>${sec?.he ? `<span class="he muted" style="font-size:17px">${esc(sec.he)}</span>` : ''}</div>
+<div class="spread" style="margin-top:8px"><div class="row" style="gap:8px;min-width:0">${icon.check('var(--green)')}<span style="font-weight:800">${esc(sec?.name || m.section || 'Unknown part')}</span>${sec?.he ? `<span class="he muted" style="font-size:17px">${esc(sec.he)}</span>` : ''}</div>
 ${sec ? `<a class="btn small" href="#/read/${tef}/${encodeURIComponent(sec.key)}?m=${encodeURIComponent(m.id)}">Read it</a>` : ''}</div></div>`;
   }
   return `<div class="card pad" style="margin-top:10px" data-mark="${esc(m.id)}"><div class="cap muted">${esc(title)}</div>

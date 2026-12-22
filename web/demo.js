@@ -1,6 +1,7 @@
 // Sample data for ?demo=1 ONLY. This file is loaded with a dynamic import() when the URL
 // has ?demo=1, and nothing from it is ever saved to the server or to phone storage.
 import { dayKey } from './ui.js';
+import { FIRMWARE_VERSION } from './gen/firmware.js';
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -113,7 +114,7 @@ export function makeDemo() {
   const settings = { startPoints: { shacharis: 'hodu', mincha: 'ashrei', maariv: 'vehu_rachum' } };
   return {
     state: { sessions, marks, words, checkins, settings, calibration: null },
-    pen: { bat: 86, free: 61440, cap: 1310, fw: '1.0.0', lastSync: new Date().setHours(7, 52, 0, 0), cfg: { log: 0 } },
+    pen: { bat: 86, free: 61440, cap: 1310, fw: FIRMWARE_VERSION, lastSync: new Date().setHours(7, 52, 0, 0), cfg: { log: 0 } },
   };
 }
 
